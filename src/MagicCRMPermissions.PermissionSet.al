@@ -23,7 +23,9 @@ permissionset 80120 "Magic CRM Sync"
         codeunit "Magic CRM Records" = X,
         codeunit "Magic CRM Writes" = X,
         codeunit "Magic CRM Readers" = X,
+        codeunit "Magic CRM Connect" = X,
         page "Magic CRM Setup" = X,
+        page "Magic CRM Connect" = X,
         // What the sync reads and writes.
         tabledata Customer = RIM,
         tabledata Contact = RIM,
