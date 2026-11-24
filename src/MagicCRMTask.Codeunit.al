@@ -1,29 +1,18 @@
-// One piece of work, run on its own: `if Task.Run()` rolls back what a failed write did and leaves
-// the next piece of work to run. Rejected: running every piece in the job's own transaction, where
-// one customer Business Central refuses would undo the quote written before it and stop the run.
+// One write, run on its own: `if Task.Run()` rolls back what a refused write did and leaves the next
+// write to run (PRD 0035 D11, kept by PRD 0036). Rejected: running every write in the job's own
+// transaction, where one customer Business Central refuses would undo the quote written before it
+// and stop the run.
 codeunit 80112 "Magic CRM Task"
 {
     Access = Internal;
 
     trigger OnRun()
     var
-        Records: Codeunit "Magic CRM Records";
         Writes: Codeunit "Magic CRM Writes";
-        Rows: JsonArray;
     begin
-        // A failure is Business Central refusing the request unless the step says otherwise
-        // (404 not there, 409 changed since the CRM read it).
-        Status := 400;
-        if Records.TextOf(Work, 'method') = 'GET' then begin
-            if Records.TextOf(Work, 'external_id') <> '' then
-                Answer.Add('record', Records.ReadOne(Work, Status))
-            else begin
-                Records.ReadPage(Work, Rows);
-                Answer.Add('records', Rows);
-            end;
-        end else
-            Answer.Add('record', Writes.Write(Work, Status));
-        Status := 0;
+        Clear(Answer);
+        Outcome := '';
+        Writes.Write(Work, Outcome, Answer);
     end;
 
     procedure SetWork(NewWork: JsonObject)
@@ -31,29 +20,33 @@ codeunit 80112 "Magic CRM Task"
         Work := NewWork;
     end;
 
-    // The answer for the task: its page or row, or how Business Central refused it.
+    // The write's outcome for the report: {key, outcome, body, record} or {key, outcome, error}.
+    // A written outcome echoes the body exactly as Magic CRM sent it: it is what was written, and
+    // Magic CRM records those fields as agreed.
     procedure Result(Succeeded: Boolean) Json: JsonObject
     var
-        Token: JsonToken;
-        Name: Text;
+        Records: Codeunit "Magic CRM Records";
     begin
-        Work.Get('task_id', Token);
-        Json.Add('task_id', Token);
-        if Succeeded then begin
-            foreach Name in Answer.Keys() do begin
-                Answer.Get(Name, Token);
-                Json.Add(Name, Token);
-            end;
+        Json.Add('key', Records.TextOf(Work, 'key'));
+        if not Succeeded then begin
+            Json.Add('outcome', 'refused');
+            Json.Add('error', CopyStr(GetLastErrorText(), 1, 2000));
             exit;
         end;
-        if Status = 0 then
-            Status := 400;
-        Json.Add('http_status', Status);
-        Json.Add('error', CopyStr(GetLastErrorText(), 1, 2000));
+        Json.Add('outcome', Outcome);
+        case Outcome of
+            'written':
+                begin
+                    Json.Add('body', Records.ObjectOf(Work, 'body'));
+                    Json.Add('record', Answer);
+                end;
+            'changed':
+                Json.Add('record', Answer);
+        end;
     end;
 
     var
         Work: JsonObject;
         Answer: JsonObject;
-        Status: Integer;
+        Outcome: Text;
 }

@@ -2,7 +2,7 @@
   "id": "c4e1a7b2-6d58-4f3a-9c21-8b0e5d7a41f6",
   "name": "Magic CRM Sync",
   "publisher": "Nutrina",
-  "version": "0.1.0.0",
+  "version": "0.2.0.0",
   "brief": "Syncs this company with Magic CRM. Calls out only.",
   "description": "A job queue task reads and writes this company's tables and calls Magic CRM. The extension publishes no API.",
   "privacyStatement": "https://magic-crm.ro/privacy",

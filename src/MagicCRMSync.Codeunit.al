@@ -7,20 +7,22 @@ codeunit 80110 "Magic CRM Sync"
         Sync();
     end;
 
-    // One run is rounds of one outbound call each. Business Central never listens. A call hands up
-    // the answers to what the previous call handed out and takes the next reads and writes; the run
-    // goes on while there is work, so a first sync is minutes, not a round per fifteen-minute run.
-    // Rejected: one round per run. The run stops starting rounds after MaxRunMinutes, and its last
-    // call then hands up the answers and takes nothing (p_limit 0), so no task waits dispatched
-    // until the claim takes it back.
+    // One run is rounds of one outbound call each (PRD 0036, How a run works). Business Central never
+    // listens. The first call reports nothing and the answer is the state: what to read, what to sweep
+    // and what to write. The run writes, reads and sweeps, then reports it all in the next call, whose
+    // answer is the state for the round after. Magic CRM keeps the cursors and applies each page with
+    // its cursor in one transaction, so nothing here has to be remembered between runs.
+    //
+    // The run goes on while the answer has anything in it, so a first sync is minutes, not a round per
+    // fifteen-minute run. After MaxRunMinutes it starts no new round: its last call reports what was
+    // done and its answer is not acted on - the next run asks again.
     local procedure Sync()
     var
         Setup: Record "Magic CRM Setup";
-        Results: JsonArray;
-        Work: JsonArray;
+        Answer: JsonObject;
+        Report: JsonObject;
         Token: Text;
         Started: DateTime;
-        Stop: Boolean;
     begin
         if not Setup.Get() then
             Error(NotSetUpErr);
@@ -32,26 +34,52 @@ codeunit 80110 "Magic CRM Sync"
         // One sign-in a run. A token lives an hour, and a run stops starting rounds well before.
         Token := AccessToken(Setup);
         Started := CurrentDateTime();
-        repeat
-            Work := Exchange(Setup, Token, Results, BatchSize());
-            Results := Carry(Work);
-            Stop := (Work.Count() = 0) or (CurrentDateTime() - Started > MaxRunMinutes() * 60000);
-        until Stop;
-        if Results.Count() > 0 then
-            Exchange(Setup, Token, Results, 0);
+        Answer := Exchange(Setup, Token, Report);
+        while HasWork(Answer) do begin
+            Report := Carry(Answer);
+            Answer := Exchange(Setup, Token, Report);
+            if CurrentDateTime() - Started > MaxRunMinutes() * 60000 then
+                exit;
+        end;
     end;
 
-    // Every piece of work in its own transaction (codeunit Magic CRM Task): a write Business
-    // Central refuses is rolled back and answered with its status, and the next one still runs.
-    local procedure Carry(Work: JsonArray) Results: JsonArray
+    // Paused, or nothing due: the answer is empty and the run ends.
+    local procedure HasWork(Answer: JsonObject): Boolean
+    begin
+        if Records.TextOf(Answer, 'status') <> 'active' then
+            exit(false);
+        exit((Records.ArrayOf(Answer, 'reads').Count() > 0) or
+             (Records.ArrayOf(Answer, 'sweeps').Count() > 0) or
+             (Records.ArrayOf(Answer, 'writes').Count() > 0));
+    end;
+
+    // The round: writes to Business Central first, then the reads and the sweeps. An update is only
+    // written if the record is still the version Magic CRM last saw, so writing first cannot overwrite
+    // a change made here; one made in between comes back as `changed` (PRD 0036, step 2).
+    local procedure Carry(Answer: JsonObject) Report: JsonObject
     var
+        Writes: JsonArray;
+        Pages: JsonArray;
+        Sweeps: JsonArray;
         Piece: JsonToken;
     begin
-        foreach Piece in Work do
-            Results.Add(RunOne(Piece.AsObject()));
+        foreach Piece in Records.ArrayOf(Answer, 'writes') do
+            if Piece.IsObject() then
+                Writes.Add(WriteOne(Piece.AsObject()));
+        foreach Piece in Records.ArrayOf(Answer, 'reads') do
+            if Piece.IsObject() then
+                ReadOne(Piece.AsObject(), Pages);
+        foreach Piece in Records.ArrayOf(Answer, 'sweeps') do
+            if Piece.IsValue() then
+                SweepOne(Piece.AsValue().AsText(), Sweeps);
+        Report.Add('writes', Writes);
+        Report.Add('pages', Pages);
+        Report.Add('sweeps', Sweeps);
     end;
 
-    local procedure RunOne(Work: JsonObject): JsonObject
+    // Each write in its own transaction (codeunit Magic CRM Task): one Business Central refuses is
+    // rolled back and answered with its words, and the next one still runs.
+    local procedure WriteOne(Work: JsonObject): JsonObject
     var
         Task: Codeunit "Magic CRM Task";
         Succeeded: Boolean;
@@ -63,7 +91,30 @@ codeunit 80110 "Magic CRM Sync"
         exit(Task.Result(Succeeded));
     end;
 
-    local procedure Exchange(Setup: Record "Magic CRM Setup"; Token: Text; Results: JsonArray; Limit: Integer): JsonArray
+    // A read that fails is skipped for this round and reported as nothing: its cursor stays where it
+    // was in Magic CRM, so the next round reads the same records again. Rejected: failing the run,
+    // which would also lose the pages read before it.
+    local procedure ReadOne(Read: JsonObject; var Pages: JsonArray)
+    var
+        Readers: Codeunit "Magic CRM Readers";
+    begin
+        Readers.SetRead(Read);
+        Commit();
+        if Readers.Run() then
+            Pages.Add(Readers.GetResult());
+    end;
+
+    local procedure SweepOne(Entity: Text; var Sweeps: JsonArray)
+    var
+        Readers: Codeunit "Magic CRM Readers";
+    begin
+        Readers.SetSweep(Entity);
+        Commit();
+        if Readers.Run() then
+            Sweeps.Add(Readers.GetResult());
+    end;
+
+    local procedure Exchange(Setup: Record "Magic CRM Setup"; Token: Text; Report: JsonObject): JsonObject
     var
         Client: HttpClient;
         Request: HttpRequestMessage;
@@ -72,17 +123,12 @@ codeunit 80110 "Magic CRM Sync"
         ContentHeaders: HttpHeaders;
         Content: HttpContent;
         Payload: JsonObject;
-        Changes: JsonObject;
         Answer: JsonObject;
-        WorkToken: JsonToken;
-        Work: JsonArray;
         Body: Text;
         ResponseBody: Text;
     begin
-        Changes.Add('results', Results);
         Payload.Add('p_version', ExtensionVersion());
-        Payload.Add('p_changes', Changes);
-        Payload.Add('p_limit', Limit);
+        Payload.Add('p_report', Report);
         Payload.WriteTo(Body);
 
         Content.WriteFrom(Body);
@@ -92,7 +138,7 @@ codeunit 80110 "Magic CRM Sync"
         ContentHeaders.Add('Content-Type', 'application/json');
 
         Request.Method := 'POST';
-        Request.SetRequestUri(Setup."Endpoint URL" + ExchangePathTok);
+        Request.SetRequestUri(Setup."Endpoint URL" + SyncPathTok);
         Request.Content := Content;
         Request.GetHeaders(RequestHeaders);
         RequestHeaders.Add('apikey', Setup."Anon Key");
@@ -106,10 +152,7 @@ codeunit 80110 "Magic CRM Sync"
             Error(RefusedErr, Response.HttpStatusCode(), ResponseBody);
         if not Answer.ReadFrom(ResponseBody) then
             Error(RefusedErr, Response.HttpStatusCode(), ResponseBody);
-        if Answer.Get('work', WorkToken) then
-            if WorkToken.IsArray() then
-                Work := WorkToken.AsArray();
-        exit(Work);
+        exit(Answer);
     end;
 
     // A pasted access token dies within the hour, and this job runs every fifteen minutes. The
@@ -170,19 +213,14 @@ codeunit 80110 "Magic CRM Sync"
         exit(Format(Info.AppVersion));
     end;
 
-    // At most 20 results go up in one call (erp_extension_exchange refuses more).
-    local procedure BatchSize(): Integer
-    begin
-        exit(10);
-    end;
-
     local procedure MaxRunMinutes(): Integer
     begin
         exit(30);
     end;
 
     var
-        ExchangePathTok: Label '/rest/v1/rpc/erp_extension_exchange', Locked = true;
+        Records: Codeunit "Magic CRM Records";
+        SyncPathTok: Label '/rest/v1/rpc/erp_bc_sync', Locked = true;
         SignInPathTok: Label '/auth/v1/token?grant_type=password', Locked = true;
         SecretTok: Label 'Bearer', Locked = true;
         PasswordKeyTok: Label 'magic-crm-password', Locked = true;

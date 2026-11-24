@@ -1,116 +1,259 @@
-// What a write hands back: the record Business Central now holds, as the read of it would show it.
+// The writes Magic CRM asks for: customers and contacts created and updated, items and quotes
+// created (PRD 0036). Nothing is deleted.
 //
-// Postgres sends the body it would have POSTed or PATCHed to the API. The extension validates the
-// same fields on the same tables, in an order that lets Business Central's own triggers run as a
-// person's edit would (country before post code, post code before city), and answers with the row.
-// A body field it does not know is refused, as the API refuses one; it is never dropped quietly.
+// Magic CRM decides what is pending - a record of ours that differs from what both sides last agreed,
+// a company offered to the ERP, a SKU added to the price list, an approved quote - and hands each one
+// over with the fields to write. This codeunit knows the tables: which Business Central field each
+// API name is, and the order a person would fill the card in, so Business Central's own triggers run
+// as they would for that person (country before post code, post code before city).
 //
-// What does not apply is refused with the status the API would have answered, because Postgres
-// decides by it: 404 asks the sweep (CRM-316), 409 reads the record again before merging (0017 D21),
-// anything else (400) is Business Central's refusal and is not retried.
+// One write at a time, inside `if Task.Run()` (codeunit Magic CRM Task): an error here is Business
+// Central refusing the write, the transaction is rolled back, and the outcome is `refused` with its
+// words. The outcomes that are not refusals - `changed`, `gone` - write nothing and end normally.
 codeunit 80114 "Magic CRM Writes"
 {
     Access = Internal;
 
-    procedure Write(Work: JsonObject; var Status: Integer): JsonObject
+    // Outcome is written, changed or gone; Answer is the record as Business Central holds it now
+    // (written, changed). A refusal is an error.
+    procedure Write(Work: JsonObject; var Outcome: Text; var Answer: JsonObject)
+    var
+        Entity: Text;
+        Operation: Text;
+    begin
+        Entity := Records.TextOf(Work, 'entity');
+        Operation := Records.TextOf(Work, 'operation');
+        if (Operation = 'update') and ((Entity = 'customer') or (Entity = 'contact')) then
+            Update(Entity, Work, Outcome, Answer)
+        else
+            if (Operation = 'create') and (Entity = 'quote') then
+                CreateQuote(Work, Outcome, Answer)
+            else
+                if (Operation = 'create') and ((Entity = 'customer') or (Entity = 'contact') or (Entity = 'item')) then
+                    Create(Entity, Work, Outcome, Answer)
+                else
+                    Error(NotWritableErr, Operation, Entity);
+    end;
+
+    // ---------- an update ----------
+
+    // Only if the record is still the version Magic CRM last saw (PRD 0036, How a run works, step 2):
+    // the record is locked, its W/"<SystemRowVersion>" compared with if_match, and nothing is written
+    // when they differ. The record goes back as it is, and Magic CRM merges it - their change comes
+    // in, or the link becomes a conflict. Rejected: comparing SystemModifiedAt, which two writes in
+    // one tick can share; and reading before writing, which leaves the same gap between the two.
+    local procedure Update(Entity: Text; Work: JsonObject; var Outcome: Text; var Answer: JsonObject)
     var
         RecRef: RecordRef;
         Body: JsonObject;
-        Token: JsonToken;
-        Path: Text;
-        Method: Text;
+        Id: Guid;
         IfMatch: Text;
     begin
-        Status := 400;
-        Path := Records.BasePath(Records.TextOf(Work, 'path'));
-        Method := Records.TextOf(Work, 'method');
-        if Work.Get('body', Token) then
-            if Token.IsObject() then
-                Body := Token.AsObject();
-
-        if Path = '/salesQuotes' then begin
-            // A quote is sent once, as it was approved (0017 D14). There is no update of one.
-            if Method <> 'POST' then
-                Error(NotWritableErr, Method, Path);
-            exit(CreateQuote(Body, Status));
+        Body := Records.ObjectOf(Work, 'body');
+        RefuseUnknown(Entity, Body);
+        if not Evaluate(Id, Records.TextOf(Work, 'id')) then begin
+            Outcome := 'gone';
+            exit;
         end;
-        if WriteOrder(Path).Count() = 0 then
-            Error(NotWritableErr, Method, Path);
-        RefuseUnknown(Path, Body);
-        Records.Open(RecRef, Path);
+        RecRef.Open(TableOf(Entity));
+        // UPDLOCK on what is read next, until the transaction ends: nobody changes the record
+        // between the comparison and the write.
+        RecRef.LockTable();
+        if not RecRef.GetBySystemId(Id) then begin
+            Outcome := 'gone';
+            exit;
+        end;
+        IfMatch := Records.TextOf(Work, 'if_match');
+        if (IfMatch <> '') and (IfMatch <> '*') and (IfMatch <> Records.TextOf(RecordJsonOf(RecRef), '@odata.etag')) then begin
+            Outcome := 'changed';
+            Answer := RecordJsonOf(RecRef);
+            exit;
+        end;
+        ApplyBody(RecRef, Entity, Body);
+        RecRef.Modify(true);
+        RecRef.Get(RecRef.RecordId());
+        Outcome := 'written';
+        Answer := RecordJsonOf(RecRef);
+    end;
 
-        case Method of
-            'POST':
+    // ---------- a create ----------
+
+    // First what it would create is looked for (`lookup`): a create whose answer was lost is then
+    // sent again and finds the record it made, with no state kept here (PRD 0036 D6). Rejected: a
+    // CRM-id field on Customer and Contact, or a mapping table, which would be state in Business
+    // Central that erp_links already holds.
+    local procedure Create(Entity: Text; Work: JsonObject; var Outcome: Text; var Answer: JsonObject)
+    var
+        RecRef: RecordRef;
+        Contact: Record Contact;
+        Body: JsonObject;
+        CompanyNo: Code[20];
+    begin
+        Body := Records.ObjectOf(Work, 'body');
+        RefuseUnknown(Entity, Body);
+        if Entity = 'contact' then
+            CompanyNo := CompanyOf(Work);
+        if Found(Entity, Records.ObjectOf(Work, 'lookup'), CompanyNo, RecRef) then begin
+            Outcome := 'written';
+            Answer := RecordJsonOf(RecRef);
+            exit;
+        end;
+
+        RecRef.Open(TableOf(Entity));
+        RecRef.Init();
+        // The number first: blank, Insert(true) takes the next from the number series, as the API
+        // does. Given, Business Central checks the series allows it.
+        if Body.Contains('number') then
+            SetField(RecRef, Entity, 'number', Body);
+        RecRef.Insert(true);
+
+        // A person under its customer's company contact, before anything else: validating the
+        // company fills the address in, and the person's own fields then go on top (PRD 0036 D7).
+        // Rejected: companyName alone, which two firms of one name break (CRM-247).
+        if Entity = 'contact' then begin
+            RecRef.SetTable(Contact);
+            Contact.Validate(Type, Contact.Type::Person);
+            Contact.Validate("Company No.", CompanyNo);
+            Contact.Modify(true);
+            RecRef.Get(Contact.RecordId());
+        end;
+
+        ApplyBody(RecRef, Entity, Body);
+        RecRef.Modify(true);
+        RecRef.Get(RecRef.RecordId());
+        Outcome := 'written';
+        Answer := RecordJsonOf(RecRef);
+    end;
+
+    // The company contact a new person goes under: the one Magic CRM knows, or the customer's,
+    // through Contact Business Relation.
+    local procedure CompanyOf(Work: JsonObject): Code[20]
+    var
+        Contact: Record Contact;
+        CompanyNo: Text;
+    begin
+        CompanyNo := Records.TextOf(Work, 'company_number');
+        if CompanyNo <> '' then
+            if Contact.Get(CopyStr(CompanyNo, 1, MaxStrLen(Contact."No."))) then
+                if Contact.Type = Contact.Type::Company then
+                    exit(Contact."No.");
+        CompanyNo := Records.CompanyContactOf(CopyStr(Records.TextOf(Work, 'customer_number'), 1, 20));
+        if CompanyNo = '' then
+            Error(NoCompanyContactErr, Records.TextOf(Work, 'customer_number'));
+        exit(CopyStr(CompanyNo, 1, 20));
+    end;
+
+    local procedure Found(Entity: Text; Lookup: JsonObject; CompanyNo: Code[20]; var RecRef: RecordRef): Boolean
+    var
+        Customer: Record Customer;
+        Contact: Record Contact;
+        Item: Record Item;
+        LookupField: Text;
+        Value: Text;
+    begin
+        LookupField := Records.TextOf(Lookup, 'field');
+        Value := Records.TextOf(Lookup, 'value');
+        if (LookupField = '') or (Value = '') then
+            exit(false);
+        case Entity + '.' + LookupField of
+            'customer.taxRegistrationNumber':
                 begin
-                    RecRef.Init();
-                    // The number first: blank, Insert(true) takes the next from the number series,
-                    // as the API does. Given, Business Central checks the series allows it.
-                    if Body.Contains('number') then
-                        SetField(RecRef, Path, 'number', Body);
-                    RecRef.Insert(true);
-                    ApplyBody(RecRef, Path, Body);
-                    RecRef.Modify(true);
+                    Customer.SetRange("VAT Registration No.", CopyStr(Value, 1, MaxStrLen(Customer."VAT Registration No.")));
+                    if not Customer.FindFirst() then
+                        exit(false);
+                    RecRef.GetTable(Customer);
                 end;
-            'PATCH':
+            'contact.email':
                 begin
-                    if not Records.FindById(RecRef, Path, Records.TextOf(Work, 'external_id')) then begin
-                        Status := 404;
-                        Error(NotFoundErr, Records.TextOf(Work, 'path'));
-                    end;
-                    // Only if theirs is still the version the CRM last saw (0017 D21). An etag from
-                    // the Go agent's days is the API's, never equal to this one: 409, the record is
-                    // read again, and the next PATCH carries this extension's etag.
-                    IfMatch := Records.TextOf(Work, 'if_match');
-                    if (IfMatch <> '') and (IfMatch <> '*') and (IfMatch <> CurrentETag(RecRef, Path)) then begin
-                        Status := 409;
-                        Error(ChangedErr, Records.TextOf(Work, 'path'));
-                    end;
-                    ApplyBody(RecRef, Path, Body);
-                    RecRef.Modify(true);
+                    // Among the customer's people only: the same address at another firm is another person.
+                    Contact.SetRange("Company No.", CompanyNo);
+                    Contact.SetRange(Type, Contact.Type::Person);
+                    Contact.SetRange("E-Mail", CopyStr(Value, 1, MaxStrLen(Contact."E-Mail")));
+                    if not Contact.FindFirst() then
+                        exit(false);
+                    RecRef.GetTable(Contact);
+                end;
+            'item.number':
+                begin
+                    if not Item.Get(CopyStr(Value, 1, MaxStrLen(Item."No."))) then
+                        exit(false);
+                    RecRef.GetTable(Item);
                 end;
             else
-                Error(NotWritableErr, Method, Path);
+                Error(UnknownLookupErr, LookupField, Entity);
         end;
-
-        RecRef.Get(RecRef.RecordId());
-        Status := 0;
-        exit(Records.RecordJson(RecRef, Path, '', ''));
+        exit(true);
     end;
 
-    local procedure CurrentETag(var RecRef: RecordRef; Path: Text): Text
-    var
-        Json: JsonObject;
+    // ---------- fields ----------
+
+    local procedure TableOf(Entity: Text): Integer
     begin
-        Json := Records.RecordJson(RecRef, Path, '', 'id');
-        exit(Records.TextOf(Json, '@odata.etag'));
+        case Entity of
+            'customer':
+                exit(Database::Customer);
+            'contact':
+                exit(Database::Contact);
+            'item':
+                exit(Database::Item);
+        end;
+        Error(NotWritableErr, 'write', Entity);
     end;
 
-    // Every field of the body but the number, in the order of WriteOrder.
-    local procedure ApplyBody(var RecRef: RecordRef; Path: Text; Body: JsonObject)
+    local procedure RecordJsonOf(var RecRef: RecordRef): JsonObject
+    var
+        Customer: Record Customer;
+        Contact: Record Contact;
+        Item: Record Item;
+    begin
+        case RecRef.Number of
+            Database::Customer:
+                begin
+                    RecRef.SetTable(Customer);
+                    exit(Records.CustomerJson(Customer, false));
+                end;
+            Database::Contact:
+                begin
+                    RecRef.SetTable(Contact);
+                    exit(Records.ContactJson(Contact));
+                end;
+            Database::Item:
+                begin
+                    RecRef.SetTable(Item);
+                    exit(Records.ItemJson(Item));
+                end;
+        end;
+    end;
+
+    // Every field of the body but the number, in the order of WriteOrder. A contact's type is set
+    // before its company, in Create.
+    local procedure ApplyBody(var RecRef: RecordRef; Entity: Text; Body: JsonObject)
     var
         Name: Text;
     begin
-        foreach Name in WriteOrder(Path) do
-            if (Name <> 'number') and Body.Contains(Name) then
-                SetField(RecRef, Path, Name, Body);
+        foreach Name in WriteOrder(Entity) do
+            if (Name <> 'number') and not ((Entity = 'contact') and (Name = 'type')) and Body.Contains(Name) then
+                SetField(RecRef, Entity, Name, Body);
     end;
 
-    local procedure RefuseUnknown(Path: Text; Body: JsonObject)
+    // A body field the extension does not know is refused, as the API refuses one; it is never
+    // dropped quietly.
+    local procedure RefuseUnknown(Entity: Text; Body: JsonObject)
     var
         Name: Text;
     begin
         foreach Name in Body.Keys() do
-            if not WriteOrder(Path).Contains(Name) then
-                Error(UnknownBodyFieldErr, Name, Path);
+            if not WriteOrder(Entity).Contains(Name) then
+                Error(UnknownBodyFieldErr, Name, Entity);
     end;
 
     // The fields a body may set, and the order they are validated in: the order a person fills
     // the card in. Country before post code and post code before city, because validating a post
     // code fills the city in.
-    local procedure WriteOrder(Path: Text) Names: List of [Text]
+    local procedure WriteOrder(Entity: Text) Names: List of [Text]
     begin
-        case Path of
-            '/customers':
+        case Entity of
+            'customer':
                 begin
                     Names.Add('number');
                     Names.Add('displayName');
@@ -129,7 +272,7 @@ codeunit 80114 "Magic CRM Writes"
                     Names.Add('salespersonCode');
                     Names.Add('blocked');
                 end;
-            '/contacts':
+            'contact':
                 begin
                     Names.Add('number');
                     Names.Add('type');
@@ -140,7 +283,7 @@ codeunit 80114 "Magic CRM Writes"
                     Names.Add('mobilePhoneNumber');
                     Names.Add('email');
                 end;
-            '/items':
+            'item':
                 begin
                     Names.Add('number');
                     Names.Add('displayName');
@@ -160,14 +303,14 @@ codeunit 80114 "Magic CRM Writes"
         end;
     end;
 
-    local procedure FieldOf(Path: Text; Name: Text): Integer
+    local procedure FieldOf(Entity: Text; Name: Text): Integer
     var
         Customer: Record Customer;
         Contact: Record Contact;
         Item: Record Item;
     begin
-        case Path of
-            '/customers':
+        case Entity of
+            'customer':
                 case Name of
                     'number':
                         exit(Customer.FieldNo("No."));
@@ -202,7 +345,7 @@ codeunit 80114 "Magic CRM Writes"
                     'blocked':
                         exit(Customer.FieldNo(Blocked));
                 end;
-            '/contacts':
+            'contact':
                 case Name of
                     'number':
                         exit(Contact.FieldNo("No."));
@@ -221,7 +364,7 @@ codeunit 80114 "Magic CRM Writes"
                     'email':
                         exit(Contact.FieldNo("E-Mail"));
                 end;
-            '/items':
+            'item':
                 case Name of
                     'number':
                         exit(Item.FieldNo("No."));
@@ -253,8 +396,8 @@ codeunit 80114 "Magic CRM Writes"
     end;
 
     // Validate, not assign: Business Central's own checks and the fields they fill in are what an
-    // edit through the API runs too.
-    local procedure SetField(var RecRef: RecordRef; Path: Text; Name: Text; Body: JsonObject)
+    // edit by a person runs too.
+    local procedure SetField(var RecRef: RecordRef; Entity: Text; Name: Text; Body: JsonObject)
     var
         FldRef: FieldRef;
         Token: JsonToken;
@@ -264,9 +407,9 @@ codeunit 80114 "Magic CRM Writes"
     begin
         Body.Get(Name, Token);
         if not Token.IsValue() then
-            Error(BadBodyValueErr, Name, Path);
+            Error(BadBodyValueErr, Name, Entity);
         Value := Token.AsValue();
-        FldRef := RecRef.Field(FieldOf(Path, Name));
+        FldRef := RecRef.Field(FieldOf(Entity, Name));
         case FldRef.Type of
             FieldType::Code, FieldType::Text:
                 if Value.IsNull() then
@@ -284,7 +427,7 @@ codeunit 80114 "Magic CRM Writes"
                 begin
                     if not Value.IsNull() then
                         if not Evaluate(DateValue, Value.AsText(), 9) then
-                            Error(BadBodyValueErr, Name, Path);
+                            Error(BadBodyValueErr, Name, Entity);
                     FldRef.Validate(DateValue);
                 end;
             FieldType::Option:
@@ -292,11 +435,11 @@ codeunit 80114 "Magic CRM Writes"
                     // An enum's name as the API writes it: Non_x002D_Inventory (GER-181).
                     OrdinalValue := Records.Ordinal(FldRef, Records.Decode(Value.AsText()));
                     if OrdinalValue < 0 then
-                        Error(BadBodyValueErr, Name, Path);
+                        Error(BadBodyValueErr, Name, Entity);
                     FldRef.Validate(OrdinalValue);
                 end;
             else
-                Error(BadBodyValueErr, Name, Path);
+                Error(BadBodyValueErr, Name, Entity);
         end;
     end;
 
@@ -305,21 +448,38 @@ codeunit 80114 "Magic CRM Writes"
     // The CRM's approved quote, with its lines, as a Business Central sales quote. A quote commits
     // nothing - no stock reserved, nothing posted - which is why it is what the CRM sends (0017 D11).
     // The price is the one the customer was shown; the VAT is Business Central's to work out (D17).
-    local procedure CreateQuote(Body: JsonObject; var Status: Integer): JsonObject
+    // Looked for first by External Document No., the CRM's number: a quote whose answer was lost is
+    // found again instead of being made twice (0017 D16, PRD 0036 D6).
+    local procedure CreateQuote(Work: JsonObject; var Outcome: Text; var Answer: JsonObject)
     var
         SalesHeader: Record "Sales Header";
         Customer: Record Customer;
+        Body: JsonObject;
+        Lookup: JsonObject;
         Token: JsonToken;
         LineToken: JsonToken;
         Name: Text;
         LineNo: Integer;
     begin
+        Body := Records.ObjectOf(Work, 'body');
+        Lookup := Records.ObjectOf(Work, 'lookup');
+        if (Records.TextOf(Lookup, 'field') = 'externalDocumentNumber') and (Records.TextOf(Lookup, 'value') <> '') then begin
+            SalesHeader.SetRange("Document Type", SalesHeader."Document Type"::Quote);
+            SalesHeader.SetRange("External Document No.", CopyStr(Records.TextOf(Lookup, 'value'), 1, MaxStrLen(SalesHeader."External Document No.")));
+            if SalesHeader.FindFirst() then begin
+                Outcome := 'written';
+                Answer := Records.DocumentJson(SalesHeader, true);
+                exit;
+            end;
+        end;
+
         foreach Name in Body.Keys() do
             if not QuoteFields().Contains(Name) then
-                Error(UnknownBodyFieldErr, Name, '/salesQuotes');
+                Error(UnknownBodyFieldErr, Name, 'quote');
         if not FindCustomer(Body, Customer) then
             Error(NoCustomerErr, Records.TextOf(Body, 'customerNumber'));
 
+        SalesHeader.Reset();
         SalesHeader.Init();
         SalesHeader.Validate("Document Type", SalesHeader."Document Type"::Quote);
         SalesHeader.Insert(true);
@@ -328,28 +488,26 @@ codeunit 80114 "Magic CRM Writes"
             SalesHeader.Validate("Document Date", DateOf(Body, 'documentDate'));
         if Records.TextOf(Body, 'validUntilDate') <> '' then
             SalesHeader.Validate("Quote Valid Until Date", DateOf(Body, 'validUntilDate'));
-        // The CRM's number: how a quote whose answer was lost is found again instead of being
-        // sent twice (0017 D16).
         if Body.Contains('externalDocumentNumber') then
-            SalesHeader.Validate("External Document No.", Records.TextOf(Body, 'externalDocumentNumber'));
+            SalesHeader.Validate("External Document No.", CopyStr(Records.TextOf(Body, 'externalDocumentNumber'), 1, MaxStrLen(SalesHeader."External Document No.")));
         if Body.Contains('currencyCode') then
             SalesHeader.Validate("Currency Code", DocumentCurrency(Records.TextOf(Body, 'currencyCode')));
         SalesHeader.Modify(true);
 
         if Body.Get('salesQuoteLines', Token) then begin
             if not Token.IsArray() then
-                Error(BadBodyValueErr, 'salesQuoteLines', '/salesQuotes');
+                Error(BadBodyValueErr, 'salesQuoteLines', 'quote');
             foreach LineToken in Token.AsArray() do begin
                 if not LineToken.IsObject() then
-                    Error(BadBodyValueErr, 'salesQuoteLines', '/salesQuotes');
+                    Error(BadBodyValueErr, 'salesQuoteLines', 'quote');
                 LineNo += 10000;
                 AddLine(SalesHeader, LineNo, LineToken.AsObject());
             end;
         end;
 
         SalesHeader.Get(SalesHeader."Document Type", SalesHeader."No.");
-        Status := 0;
-        exit(Records.DocumentJson(SalesHeader, '/salesQuotes', 'salesQuoteLines', true));
+        Outcome := 'written';
+        Answer := Records.DocumentJson(SalesHeader, true);
     end;
 
     local procedure AddLine(SalesHeader: Record "Sales Header"; LineNo: Integer; Line: JsonObject)
@@ -378,12 +536,12 @@ codeunit 80114 "Magic CRM Writes"
                 Error(BadBodyValueErr, 'lineType', 'salesQuoteLines');
         end;
         if Records.TextOf(Line, 'lineObjectNumber') <> '' then
-            SalesLine.Validate("No.", Records.TextOf(Line, 'lineObjectNumber'));
+            SalesLine.Validate("No.", CopyStr(Records.TextOf(Line, 'lineObjectNumber'), 1, MaxStrLen(SalesLine."No.")));
         // After the number, which fills the description in from the item.
         if Line.Contains('description') then
             SalesLine.Validate(Description, CopyStr(Records.TextOf(Line, 'description'), 1, MaxStrLen(SalesLine.Description)));
         if Records.TextOf(Line, 'unitOfMeasureCode') <> '' then
-            SalesLine.Validate("Unit of Measure Code", Records.TextOf(Line, 'unitOfMeasureCode'));
+            SalesLine.Validate("Unit of Measure Code", CopyStr(Records.TextOf(Line, 'unitOfMeasureCode'), 1, MaxStrLen(SalesLine."Unit of Measure Code")));
         if Line.Contains('quantity') then
             SalesLine.Validate(Quantity, DecimalOf(Line, 'quantity'));
         // After the quantity, which looks the price up again from their price lists.
@@ -399,7 +557,7 @@ codeunit 80114 "Magic CRM Writes"
         Id: Guid;
     begin
         if Records.TextOf(Body, 'customerNumber') <> '' then
-            exit(Customer.Get(Records.TextOf(Body, 'customerNumber')));
+            exit(Customer.Get(CopyStr(Records.TextOf(Body, 'customerNumber'), 1, MaxStrLen(Customer."No."))));
         if Evaluate(Id, Records.TextOf(Body, 'customerId')) then
             exit(Customer.GetBySystemId(Id));
         exit(false);
@@ -444,7 +602,7 @@ codeunit 80114 "Magic CRM Writes"
         Value: Date;
     begin
         if not Evaluate(Value, Records.TextOf(Json, Name), 9) then
-            Error(BadBodyValueErr, Name, '/salesQuotes');
+            Error(BadBodyValueErr, Name, 'quote');
         exit(Value);
     end;
 
@@ -462,10 +620,10 @@ codeunit 80114 "Magic CRM Writes"
 
     var
         Records: Codeunit "Magic CRM Records";
-        NotWritableErr: Label 'The extension does not %1 %2.', Comment = '%1 is the method, %2 the API path.';
-        NotFoundErr: Label '%1 is not there.', Comment = '%1 is the API path with its id.';
-        ChangedErr: Label '%1 has changed since Magic CRM last read it.', Comment = '%1 is the API path with its id.';
-        UnknownBodyFieldErr: Label '%1 is not a field the extension writes in %2.', Comment = '%1 is the field, %2 the API path.';
-        BadBodyValueErr: Label 'The value of %1 in %2 cannot be written.', Comment = '%1 is the field, %2 the API path.';
+        NotWritableErr: Label 'The extension does not %1 a %2.', Comment = '%1 is the operation, %2 the entity.';
+        UnknownBodyFieldErr: Label '%1 is not a field the extension writes in a %2.', Comment = '%1 is the field, %2 the entity.';
+        BadBodyValueErr: Label 'The value of %1 in a %2 cannot be written.', Comment = '%1 is the field, %2 the entity.';
+        UnknownLookupErr: Label 'The extension cannot look a %2 up by %1.', Comment = '%1 is the field, %2 the entity.';
         NoCustomerErr: Label 'There is no customer %1 for the quote.', Comment = '%1 is the customer number.';
+        NoCompanyContactErr: Label 'Customer %1 has no company contact, so a person cannot be created under it. Set Bus. Rel. Code for Customers in Marketing Setup and create the customer''s contact, then retry in Magic CRM.', Comment = '%1 is the customer number.';
 }

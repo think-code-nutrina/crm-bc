@@ -1,4 +1,5 @@
-// Assigned to the user the job queue runs as. The records the sync moves (PRD 0035, Permissions):
+// Assigned to the user the job queue runs as. The records the sync moves (PRD 0035, Permissions,
+// kept by PRD 0036):
 // read what is read, insert and modify what is written. Nothing is deleted - a deletion over there
 // is noticed by the daily id sweep, never made by the sync.
 //
@@ -6,7 +7,9 @@
 // Business Central's own code, which reads setup and lookup tables (posting groups, post codes,
 // currencies, units) and writes a few of its own (the number series, a new customer's company
 // contact, an item's unit of measure). Those are listed too as far as known; which others the test
-// Business Central asks for is found by running it (PRD 0035, Still open).
+// Business Central asks for is found by running it (PRD 0035, Still open). Sales Line and Item
+// Ledger Entry are read for their versions too: an order whose lines changed, an item whose stock
+// moved (PRD 0036 D5).
 permissionset 80120 "Magic CRM Sync"
 {
     Assignable = true;
@@ -19,6 +22,7 @@ permissionset 80120 "Magic CRM Sync"
         codeunit "Magic CRM Task" = X,
         codeunit "Magic CRM Records" = X,
         codeunit "Magic CRM Writes" = X,
+        codeunit "Magic CRM Readers" = X,
         page "Magic CRM Setup" = X,
         // What the sync reads and writes.
         tabledata Customer = RIM,
