@@ -288,7 +288,7 @@ codeunit 80116 "Magic CRM Connect"
         exit(DelChr(LowerCase(Format(CreateGuid(), 0, 4)), '=', '-'));
     end;
 
-    // https only, but for a loopback address, as the Go agent's CheckServerURL.
+    // https only, but for a loopback address, as the retired Go agent's CheckServerURL was.
     local procedure CheckAddress(Url: Text)
     begin
         if Url.StartsWith('https://') then
