@@ -34,6 +34,9 @@ permissionset 80120 "Magic CRM Sync"
         tabledata "Sales Header" = RIM,
         tabledata "Sales Line" = RIM,
         tabledata "Item Ledger Entry" = R,
+        // What customers owe (PRD 0038): the open entries, and the detailed entries their amounts sum.
+        tabledata "Cust. Ledger Entry" = R,
+        tabledata "Detailed Cust. Ledg. Entry" = R,
         tabledata Dimension = R,
         tabledata "Dimension Value" = R,
         tabledata "Default Dimension" = R,

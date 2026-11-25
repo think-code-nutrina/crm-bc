@@ -37,6 +37,8 @@ codeunit 80113 "Magic CRM Records"
         // An enum whose "not blocked" is a single space: _x0020_, as the first real pull met it.
         Json.Add('blocked', EnumText(Customer, Customer.FieldNo(Blocked)));
         Json.Add('salespersonCode', Customer."Salesperson Code");
+        // A plain field, in the company's own currency: a change modifies the customer (PRD 0038).
+        Json.Add('creditLimit', Customer."Credit Limit (LCY)");
         Json.Add('lastModifiedDateTime', Stamp(Customer.SystemModifiedAt));
         if WithContacts then
             Json.Add('contactsInformation', CustomerContacts(Customer));
@@ -252,6 +254,29 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('quantity', Entry.Quantity);
         Json.Add('salesAmountActual', Entry."Sales Amount (Actual)");
         Json.Add('costAmountActual', Entry."Cost Amount (Actual)");
+        Json.Add('lastModifiedDateTime', Stamp(Entry.SystemModifiedAt));
+    end;
+
+    // An open entry of what a customer owes (PRD 0038). The amounts are FlowFields over Detailed Cust.
+    // Ledg. Entry: Remaining Amount in the entry's currency, Remaining Amt. (LCY) in the company's,
+    // the one balances add up in. A blank Currency Code is the company's own.
+    procedure CustomerEntryJson(Entry: Record "Cust. Ledger Entry") Json: JsonObject
+    begin
+        Entry.CalcFields(Amount, "Remaining Amount", "Remaining Amt. (LCY)");
+        Json.Add('@odata.etag', ETag(Entry.SystemRowVersion));
+        Json.Add('id', IdText(Entry.SystemId));
+        Json.Add('entryNumber', Entry."Entry No.");
+        Json.Add('customerNumber', Entry."Customer No.");
+        Json.Add('postingDate', DateText(Entry."Posting Date"));
+        Json.Add('dueDate', DateText(Entry."Due Date"));
+        // Credit_x0020_Memo, as the API writes an enum value with a space; " " is none.
+        Json.Add('documentType', EnumText(Entry, Entry.FieldNo("Document Type")));
+        Json.Add('documentNumber', Entry."Document No.");
+        Json.Add('description', Entry.Description);
+        Json.Add('currencyCode', Entry."Currency Code");
+        Json.Add('amount', Entry.Amount);
+        Json.Add('remainingAmount', Entry."Remaining Amount");
+        Json.Add('remainingAmountLocal', Entry."Remaining Amt. (LCY)");
         Json.Add('lastModifiedDateTime', Stamp(Entry.SystemModifiedAt));
     end;
 
