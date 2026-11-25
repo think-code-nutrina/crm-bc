@@ -72,6 +72,8 @@ codeunit 80115 "Magic CRM Readers"
                 Cursor := ReadOrders(Cursor, PageSize, List);
             'ledger', 'ledger_window':
                 Cursor := ReadLedger(Cursor, PageSize, Records.TextOf(ReadObject, 'from'), List);
+            'customer_entry':
+                Cursor := ReadCustomerEntries(Cursor, PageSize, List);
             'dimension':
                 ReadDimensions(List);
             'zone':
@@ -261,6 +263,28 @@ codeunit 80115 "Magic CRM Readers"
         if Entry.FindSet() then
             repeat
                 List.Add(Records.LedgerJson(Entry));
+                Cursor := Format(Entry."Entry No.", 0, 9);
+                Taken += 1;
+            until (Entry.Next() = 0) or (Taken >= PageSize);
+        exit(Cursor);
+    end;
+
+    // ---------- what customers owe: the open entries, Entry No. ----------
+
+    // Every open Cust. Ledger Entry, every pass, by Entry No. from the start (PRD 0038). Not what
+    // changed: a payment applied to an invoice changes its Remaining Amount through Detailed Cust.
+    // Ledg. Entry and modifies the invoice's own row only when it closes, so a part-payment leaves no
+    // version to follow. Magic CRM deletes what a whole pass did not see: it is no longer open.
+    local procedure ReadCustomerEntries(Cursor: Text; PageSize: Integer; var List: JsonArray): Text
+    var
+        Entry: Record "Cust. Ledger Entry";
+        Taken: Integer;
+    begin
+        Entry.SetRange(Open, true);
+        Entry.SetFilter("Entry No.", '>%1', IntegerOfText(Cursor));
+        if Entry.FindSet() then
+            repeat
+                List.Add(Records.CustomerEntryJson(Entry));
                 Cursor := Format(Entry."Entry No.", 0, 9);
                 Taken += 1;
             until (Entry.Next() = 0) or (Taken >= PageSize);
