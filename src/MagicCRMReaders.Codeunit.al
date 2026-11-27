@@ -78,6 +78,8 @@ codeunit 80115 "Magic CRM Readers"
                 ReadDimensions(List);
             'zone':
                 ReadZones(Records.TextOf(ReadObject, 'dimension'), List);
+            'company_dimension':
+                ReadCompanyDimensions(Records.ArrayOf(ReadObject, 'dimensions'), List);
             'salesperson':
                 ReadSalespeople(List);
             'company_information':
@@ -94,7 +96,7 @@ codeunit 80115 "Magic CRM Readers"
 
     local procedure IsWhole(ReadEntity: Text): Boolean
     begin
-        exit((ReadEntity = 'dimension') or (ReadEntity = 'zone') or (ReadEntity = 'salesperson') or (ReadEntity = 'company_information'));
+        exit((ReadEntity = 'dimension') or (ReadEntity = 'zone') or (ReadEntity = 'company_dimension') or (ReadEntity = 'salesperson') or (ReadEntity = 'company_information'));
     end;
 
     // ---------- customers and contacts: SystemRowVersion ----------
@@ -312,6 +314,35 @@ codeunit 80115 "Magic CRM Readers"
             exit;
         DefaultDimension.SetRange("Table ID", Database::Customer);
         DefaultDimension.SetRange("Dimension Code", CopyStr(DimensionCode, 1, MaxStrLen(DefaultDimension."Dimension Code")));
+        if DefaultDimension.FindSet() then
+            repeat
+                List.Add(Records.DefaultDimensionJson(DefaultDimension));
+            until DefaultDimension.Next() = 0;
+    end;
+
+    // Each customer's value of every dimension mirrored onto companies (PRD 0039 D12): the same
+    // records as the zone read, for a list of codes, whole. Codes are joined into one filter
+    // ('ZONA|SEG'); a code too long for the field cannot be a dimension of this company and is skipped.
+    local procedure ReadCompanyDimensions(Codes: JsonArray; var List: JsonArray)
+    var
+        DefaultDimension: Record "Default Dimension";
+        Token: JsonToken;
+        Code: Text;
+        Filter: Text;
+    begin
+        foreach Token in Codes do
+            if Token.IsValue() then begin
+                Code := Token.AsValue().AsText();
+                if (Code <> '') and (StrLen(Code) <= MaxStrLen(DefaultDimension."Dimension Code")) and (StrPos(Code, '|') = 0) then begin
+                    if Filter <> '' then
+                        Filter += '|';
+                    Filter += '''' + Code + '''';
+                end;
+            end;
+        if Filter = '' then
+            exit;
+        DefaultDimension.SetRange("Table ID", Database::Customer);
+        DefaultDimension.SetFilter("Dimension Code", Filter);
         if DefaultDimension.FindSet() then
             repeat
                 List.Add(Records.DefaultDimensionJson(DefaultDimension));
