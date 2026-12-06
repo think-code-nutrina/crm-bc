@@ -150,6 +150,9 @@ codeunit 80113 "Magic CRM Records"
             Json.Add('customerId', IdText(Customer.SystemId));
         Json.Add('customerNumber', SalesHeader."Sell-to Customer No.");
         Json.Add('customerName', SalesHeader."Sell-to Customer Name");
+        // The document's own salesperson, not the customer's: BC fills it from the customer but it can be
+        // changed per document, and a member's view of orders follows it (CRM-508, PRD 0040).
+        Json.Add('salespersonCode', SalesHeader."Salesperson Code");
         // Blank is the company's own currency, as the API leaves it (CRM-285).
         Json.Add('currencyCode', SalesHeader."Currency Code");
         Json.Add('status', DocumentStatus(SalesHeader));

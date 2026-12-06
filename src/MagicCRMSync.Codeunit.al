@@ -33,6 +33,8 @@ codeunit 80110 "Magic CRM Sync"
 
         // One sign-in a run. A token lives an hour, and a run stops starting rounds well before.
         Token := AccessToken(Setup);
+        ReportSettings(Setup, Token);
+        ReadOnly := Setup."Read Only";
         Started := CurrentDateTime();
         Answer := Exchange(Setup, Token, Report);
         while HasWork(Answer) do begin
@@ -63,9 +65,12 @@ codeunit 80110 "Magic CRM Sync"
         Sweeps: JsonArray;
         Piece: JsonToken;
     begin
-        foreach Piece in Records.ArrayOf(Answer, 'writes') do
-            if Piece.IsObject() then
-                Writes.Add(WriteOne(Piece.AsObject()));
+        // Magic CRM hands out no writes while it knows this is read-only; this holds even if it did not
+        // hear yet, so the guarantee is the switch's, not the server's.
+        if not ReadOnly then
+            foreach Piece in Records.ArrayOf(Answer, 'writes') do
+                if Piece.IsObject() then
+                    Writes.Add(WriteOne(Piece.AsObject()));
         foreach Piece in Records.ArrayOf(Answer, 'reads') do
             if Piece.IsObject() then
                 ReadOne(Piece.AsObject(), Pages);
@@ -205,6 +210,49 @@ codeunit 80110 "Magic CRM Sync"
         exit(Token.AsValue().AsText());
     end;
 
+    // Before each run: whether this is read-only, and how often the job queue entry runs, for Magic
+    // CRM to act on and to show (CRM-508). A run that cannot say so does not go on to write.
+    local procedure ReportSettings(Setup: Record "Magic CRM Setup"; Token: Text)
+    var
+        JobQueueEntry: Record "Job Queue Entry";
+        Client: HttpClient;
+        Request: HttpRequestMessage;
+        Response: HttpResponseMessage;
+        RequestHeaders: HttpHeaders;
+        ContentHeaders: HttpHeaders;
+        Content: HttpContent;
+        Payload: JsonObject;
+        Body: Text;
+        ResponseBody: Text;
+    begin
+        Payload.Add('p_read_only', Setup."Read Only");
+        JobQueueEntry.SetRange("Object Type to Run", JobQueueEntry."Object Type to Run"::Codeunit);
+        JobQueueEntry.SetRange("Object ID to Run", Codeunit::"Magic CRM Sync");
+        if JobQueueEntry.FindFirst() and (JobQueueEntry."No. of Minutes between Runs" > 0) then
+            Payload.Add('p_run_minutes', JobQueueEntry."No. of Minutes between Runs");
+        Payload.WriteTo(Body);
+
+        Content.WriteFrom(Body);
+        Content.GetHeaders(ContentHeaders);
+        if ContentHeaders.Contains('Content-Type') then
+            ContentHeaders.Remove('Content-Type');
+        ContentHeaders.Add('Content-Type', 'application/json');
+        Request.Method := 'POST';
+        Request.SetRequestUri(Setup."Endpoint URL" + SettingsPathTok);
+        Request.Content := Content;
+        Request.GetHeaders(RequestHeaders);
+        RequestHeaders.Add('apikey', Setup."Anon Key");
+        RequestHeaders.Add('Authorization', SecretTok + ' ' + Token);
+        RequestHeaders.Add('Accept', 'application/json');
+
+        if not Client.Send(Request, Response) then
+            Error(NoAnswerErr, Setup."Endpoint URL");
+        if not Response.IsSuccessStatusCode() then begin
+            Response.Content.ReadAs(ResponseBody);
+            Error(RefusedErr, Response.HttpStatusCode(), ResponseBody);
+        end;
+    end;
+
     local procedure ExtensionVersion(): Text
     var
         Info: ModuleInfo;
@@ -220,7 +268,9 @@ codeunit 80110 "Magic CRM Sync"
 
     var
         Records: Codeunit "Magic CRM Records";
+        ReadOnly: Boolean;
         SyncPathTok: Label '/rest/v1/rpc/erp_bc_sync', Locked = true;
+        SettingsPathTok: Label '/rest/v1/rpc/erp_extension_settings', Locked = true;
         SignInPathTok: Label '/auth/v1/token?grant_type=password', Locked = true;
         SecretTok: Label 'Bearer', Locked = true;
         PasswordKeyTok: Label 'magic-crm-password', Locked = true;

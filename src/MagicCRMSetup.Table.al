@@ -54,6 +54,13 @@ table 80100 "Magic CRM Setup"
             Caption = 'Approved by';
             Editable = false;
         }
+        // CRM-508, prds/0040-decisions.md: set here and only here. While it is on the run reads and
+        // writes nothing to Business Central; Magic CRM is told, so it stops queueing changes and
+        // refuses the edits that would have been written.
+        field(11; "Read Only"; Boolean)
+        {
+            Caption = 'Read-only';
+        }
     }
 
     keys
