@@ -40,6 +40,10 @@ page 80130 "Magic CRM Setup"
                 {
                     ToolTip = 'While this is off the job queue task runs and does not call out. Connect turns it on.';
                 }
+                field("Read Only"; Rec."Read Only")
+                {
+                    ToolTip = 'While this is on, the sync only reads: nothing from Magic CRM is written to Business Central (customers, contacts, salespeople, quotes, items). Magic CRM is told, and refuses the changes that could not be written.';
+                }
             }
             // Filled in by Connect from Magic CRM (PRD 0037 D5). Typed in only for an environment
             // whose Magic CRM does not say yet; none of the three is a secret.
