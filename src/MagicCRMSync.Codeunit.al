@@ -160,8 +160,8 @@ codeunit 80110 "Magic CRM Sync"
         exit(Answer);
     end;
 
-    // A pasted access token dies within the hour, and this job runs every fifteen minutes. The
-    // password is what the agent stores too; each run signs in and uses the token from that.
+    // A pasted access token dies within the hour, and this job runs every fifteen minutes. So the
+    // extension stores the password, and each run signs in and uses the token from that.
     local procedure AccessToken(Setup: Record "Magic CRM Setup"): Text
     var
         Client: HttpClient;
