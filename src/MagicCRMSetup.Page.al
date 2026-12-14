@@ -52,7 +52,7 @@ page 80130 "Magic CRM Setup"
                 Caption = 'Advanced';
                 field("Endpoint URL"; Rec."Endpoint URL")
                 {
-                    ToolTip = 'Magic CRM''s API address. Filled in by Connect.';
+                    ToolTip = 'Magic CRM''s API address, an https address on magic-crm.ro. Filled in by Connect. The sync''s password is sent only to the address it was connected with: change this and the sync stops until it is connected again.';
                 }
                 field("Anon Key"; Rec."Anon Key")
                 {
@@ -78,13 +78,19 @@ page 80130 "Magic CRM Setup"
                 {
                     Caption = 'Password';
                     ExtendedDatatype = Masked;
-                    ToolTip = 'Only for a server paired by hand. Stored for this company, not on the setup row; leave it blank to keep the one already stored.';
+                    ToolTip = 'Only for a server paired by hand: the 64 hexadecimal characters pairing made. Stored encrypted for this company and for the API address above, not on the setup row; leave it blank to keep the one already stored. Set the API address first.';
 
+                    // Hex only: it is sent unescaped (Magic CRM Credential), and every pairing makes
+                    // hex, so anything else is a paste gone wrong - the token, or a space.
                     trigger OnValidate()
+                    var
+                        Credential: Codeunit "Magic CRM Credential";
                     begin
                         if Password = '' then
                             exit;
-                        IsolatedStorage.Set(PasswordKeyTok, Password, DataScope::Company);
+                        if DelChr(Password, '=', HexTok) <> '' then
+                            Error(NotHexErr);
+                        Credential.Store(Password, Rec."Endpoint URL");
                         Password := '';
                     end;
                 }
@@ -129,6 +135,8 @@ page 80130 "Magic CRM Setup"
     end;
 
     var
+        [NonDebuggable]
         Password: Text;
-        PasswordKeyTok: Label 'magic-crm-password', Locked = true;
+        HexTok: Label '0123456789abcdefABCDEF', Locked = true;
+        NotHexErr: Label 'A password from pairing is 64 hexadecimal characters (0-9, a-f). Paste the one pairing printed, not the pairing token.';
 }

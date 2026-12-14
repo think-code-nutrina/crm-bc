@@ -14,7 +14,14 @@ table 80100 "Magic CRM Setup"
             Caption = 'API address';
             // The API host. PostgREST is served there; the product host is the app, and the
             // landing site serves neither. Filled in by Connect from the app's bc-connect.json.
+            // The password is sent only to the address it was paired with (Magic CRM Credential), so
+            // changing this means connecting again (CRM-522).
             InitValue = 'https://auth.magic-crm.ro';
+
+            trigger OnValidate()
+            begin
+                CheckAddress("Endpoint URL");
+            end;
         }
         field(3; Enabled; Boolean)
         {
@@ -34,6 +41,12 @@ table 80100 "Magic CRM Setup"
         {
             Caption = 'Magic CRM address';
             InitValue = 'https://app.magic-crm.ro';
+
+            // Connect opens the approver's sign-in here.
+            trigger OnValidate()
+            begin
+                CheckAddress("App URL");
+            end;
         }
         field(7; "OAuth Client ID"; Text[250])
         {
@@ -70,4 +83,12 @@ table 80100 "Magic CRM Setup"
             Clustered = true;
         }
     }
+
+    local procedure CheckAddress(Url: Text)
+    var
+        Credential: Codeunit "Magic CRM Credential";
+    begin
+        if Url <> '' then
+            Credential.CheckAddress(Url);
+    end;
 }
