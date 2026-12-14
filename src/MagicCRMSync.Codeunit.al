@@ -16,12 +16,16 @@ codeunit 80110 "Magic CRM Sync"
     // The run goes on while the answer has anything in it, so a first sync is minutes, not a round per
     // fifteen-minute run. After MaxRunMinutes it starts no new round: its last call reports what was
     // done and its answer is not acted on - the next run asks again.
+    //
+    // One run of a connection at a time (CRM-530). The first answer names the run (run_id), and every
+    // report after it carries that name back. A second run - Run once while this one is going, a
+    // second job queue entry, a retry - is answered busy, with nothing in it, and ends here.
     local procedure Sync()
     var
         Setup: Record "Magic CRM Setup";
         Answer: JsonObject;
         Report: JsonObject;
-        Token: Text;
+        Token: SecretText;
         Started: DateTime;
     begin
         if not Setup.Get() then
@@ -32,20 +36,22 @@ codeunit 80110 "Magic CRM Sync"
             Error(NotSetUpErr);
 
         // One sign-in a run. A token lives an hour, and a run stops starting rounds well before.
-        Token := AccessToken(Setup);
+        Token := Credential.SignIn(Setup);
         ReportSettings(Setup, Token);
         ReadOnly := Setup."Read Only";
         Started := CurrentDateTime();
         Answer := Exchange(Setup, Token, Report);
         while HasWork(Answer) do begin
             Report := Carry(Answer);
+            Report.Add('run_id', Records.TextOf(Answer, 'run_id'));
             Answer := Exchange(Setup, Token, Report);
             if CurrentDateTime() - Started > MaxRunMinutes() * 60000 then
                 exit;
         end;
     end;
 
-    // Paused, or nothing due: the answer is empty and the run ends.
+    // Paused, busy (another run holds the connection), or nothing due: the answer is empty and the
+    // run ends.
     local procedure HasWork(Answer: JsonObject): Boolean
     begin
         if Records.TextOf(Answer, 'status') <> 'active' then
@@ -119,7 +125,7 @@ codeunit 80110 "Magic CRM Sync"
             Sweeps.Add(Readers.GetResult());
     end;
 
-    local procedure Exchange(Setup: Record "Magic CRM Setup"; Token: Text; Report: JsonObject): JsonObject
+    local procedure Exchange(Setup: Record "Magic CRM Setup"; Token: SecretText; Report: JsonObject): JsonObject
     var
         Client: HttpClient;
         Request: HttpRequestMessage;
@@ -147,7 +153,7 @@ codeunit 80110 "Magic CRM Sync"
         Request.Content := Content;
         Request.GetHeaders(RequestHeaders);
         RequestHeaders.Add('apikey', Setup."Anon Key");
-        RequestHeaders.Add('Authorization', SecretTok + ' ' + Token);
+        RequestHeaders.Add('Authorization', Credential.Bearer(Token));
         RequestHeaders.Add('Accept', 'application/json');
 
         if not Client.Send(Request, Response) then
@@ -160,59 +166,9 @@ codeunit 80110 "Magic CRM Sync"
         exit(Answer);
     end;
 
-    // A pasted access token dies within the hour, and this job runs every fifteen minutes. So the
-    // extension stores the password, and each run signs in and uses the token from that.
-    local procedure AccessToken(Setup: Record "Magic CRM Setup"): Text
-    var
-        Client: HttpClient;
-        Request: HttpRequestMessage;
-        Response: HttpResponseMessage;
-        RequestHeaders: HttpHeaders;
-        ContentHeaders: HttpHeaders;
-        Content: HttpContent;
-        Body: JsonObject;
-        Answer: JsonObject;
-        Token: JsonToken;
-        Payload: Text;
-        ResponseBody: Text;
-        Password: Text;
-    begin
-        if not IsolatedStorage.Get(PasswordKeyTok, DataScope::Company, Password) then
-            Error(NoPasswordErr);
-        if Password = '' then
-            Error(NoPasswordErr);
-
-        Body.Add('email', Setup."Agent Email");
-        Body.Add('password', Password);
-        Body.WriteTo(Payload);
-        Content.WriteFrom(Payload);
-        Content.GetHeaders(ContentHeaders);
-        if ContentHeaders.Contains('Content-Type') then
-            ContentHeaders.Remove('Content-Type');
-        ContentHeaders.Add('Content-Type', 'application/json');
-
-        Request.Method := 'POST';
-        Request.SetRequestUri(Setup."Endpoint URL" + SignInPathTok);
-        Request.Content := Content;
-        Request.GetHeaders(RequestHeaders);
-        RequestHeaders.Add('apikey', Setup."Anon Key");
-        RequestHeaders.Add('Accept', 'application/json');
-
-        if not Client.Send(Request, Response) then
-            Error(NoAnswerErr, Setup."Endpoint URL");
-        Response.Content.ReadAs(ResponseBody);
-        if not Response.IsSuccessStatusCode() then
-            Error(SignInErr, Response.HttpStatusCode(), ResponseBody);
-        if not Answer.ReadFrom(ResponseBody) then
-            Error(SignInErr, Response.HttpStatusCode(), ResponseBody);
-        if not Answer.Get('access_token', Token) then
-            Error(SignInErr, Response.HttpStatusCode(), ResponseBody);
-        exit(Token.AsValue().AsText());
-    end;
-
     // Before each run: whether this is read-only, and how often the job queue entry runs, for Magic
     // CRM to act on and to show (CRM-508). A run that cannot say so does not go on to write.
-    local procedure ReportSettings(Setup: Record "Magic CRM Setup"; Token: Text)
+    local procedure ReportSettings(Setup: Record "Magic CRM Setup"; Token: SecretText)
     var
         JobQueueEntry: Record "Job Queue Entry";
         Client: HttpClient;
@@ -242,7 +198,7 @@ codeunit 80110 "Magic CRM Sync"
         Request.Content := Content;
         Request.GetHeaders(RequestHeaders);
         RequestHeaders.Add('apikey', Setup."Anon Key");
-        RequestHeaders.Add('Authorization', SecretTok + ' ' + Token);
+        RequestHeaders.Add('Authorization', Credential.Bearer(Token));
         RequestHeaders.Add('Accept', 'application/json');
 
         if not Client.Send(Request, Response) then
@@ -268,15 +224,11 @@ codeunit 80110 "Magic CRM Sync"
 
     var
         Records: Codeunit "Magic CRM Records";
+        Credential: Codeunit "Magic CRM Credential";
         ReadOnly: Boolean;
         SyncPathTok: Label '/rest/v1/rpc/erp_bc_sync', Locked = true;
         SettingsPathTok: Label '/rest/v1/rpc/erp_extension_settings', Locked = true;
-        SignInPathTok: Label '/auth/v1/token?grant_type=password', Locked = true;
-        SecretTok: Label 'Bearer', Locked = true;
-        PasswordKeyTok: Label 'magic-crm-password', Locked = true;
         NotSetUpErr: Label 'Magic CRM is not set up for this company.';
-        NoPasswordErr: Label 'Magic CRM has no password for this company.';
-        SignInErr: Label 'Magic CRM refused the sign-in (%1): %2', Comment = '%1 is the status, %2 the body.';
         NoAnswerErr: Label 'Magic CRM at %1 did not answer.', Comment = '%1 is the endpoint.';
         RefusedErr: Label 'Magic CRM answered %1: %2', Comment = '%1 is the status, %2 the body.';
 }

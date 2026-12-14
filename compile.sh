@@ -86,3 +86,8 @@ symbol Microsoft.Application.symbols "$BC_APPS" "Microsoft_Application_"
 
 # ---------- compile ----------
 "$dotnet" "$alc" /project:"$here" /packagecachepath:"$packages" /out:"$here/MagicCRMSync.app"
+
+# ---------- check ----------
+# The .app this makes is the one uploaded to Business Central: it can be neither debugged nor its
+# source downloaded, whatever app.json said when it was built (CRM-522).
+node "$here/../../scripts/bc-extension-policy.mjs" "$here/MagicCRMSync.app"

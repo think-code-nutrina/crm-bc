@@ -47,9 +47,28 @@ codeunit 80111 "Magic CRM Install"
         JobQueueEntry."Run on Saturdays" := true;
         JobQueueEntry."Run on Sundays" := true;
         JobQueueEntry."Earliest Start Date/Time" := CurrentDateTime();
+        // A category of its own: a second scheduled entry of it waits while this one runs, instead
+        // of starting a run Magic CRM answers busy (CRM-530). Run once clears the category, so this
+        // only spares a run; the run's lease in Magic CRM is what keeps two from overlapping. The
+        // dispatcher waits only when the category exists as a record.
+        EnsureJobCategory();
+        JobQueueEntry."Job Queue Category Code" := JobCategoryTok;
         Codeunit.Run(Codeunit::"Job Queue - Enqueue", JobQueueEntry);
+    end;
+
+    local procedure EnsureJobCategory()
+    var
+        JobQueueCategory: Record "Job Queue Category";
+    begin
+        if JobQueueCategory.Get(JobCategoryTok) then
+            exit;
+        JobQueueCategory.Init();
+        JobQueueCategory.Code := JobCategoryTok;
+        JobQueueCategory.Description := JobDescriptionTok;
+        JobQueueCategory.Insert();
     end;
 
     var
         JobDescriptionTok: Label 'Magic CRM sync';
+        JobCategoryTok: Label 'MAGICCRM', Locked = true;
 }

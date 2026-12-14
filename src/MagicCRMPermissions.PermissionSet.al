@@ -1,4 +1,6 @@
-// Assigned to the user the job queue runs as. The records the sync moves (PRD 0035, Permissions,
+// Assigned to the user the job queue runs as. It only reads Magic CRM Setup: a run, or anyone with
+// only this set, cannot point the sync at another address or turn it on (CRM-522). Changing the
+// setup and Connect are in Magic CRM Admin. The records the sync moves (PRD 0035, Permissions,
 // kept by PRD 0036):
 // read what is read, insert and modify what is written. Nothing is deleted - a deletion over there
 // is noticed by the daily id sweep, never made by the sync.
@@ -15,7 +17,7 @@ permissionset 80120 "Magic CRM Sync"
     Assignable = true;
     Caption = 'Magic CRM Sync';
     Permissions =
-        tabledata "Magic CRM Setup" = RIMD,
+        tabledata "Magic CRM Setup" = R,
         table "Magic CRM Setup" = X,
         codeunit "Magic CRM Sync" = X,
         codeunit "Magic CRM Install" = X,
@@ -23,9 +25,7 @@ permissionset 80120 "Magic CRM Sync"
         codeunit "Magic CRM Records" = X,
         codeunit "Magic CRM Writes" = X,
         codeunit "Magic CRM Readers" = X,
-        codeunit "Magic CRM Connect" = X,
-        page "Magic CRM Setup" = X,
-        page "Magic CRM Connect" = X,
+        codeunit "Magic CRM Credential" = X,
         // What the sync reads and writes.
         tabledata Customer = RIM,
         tabledata Contact = RIM,

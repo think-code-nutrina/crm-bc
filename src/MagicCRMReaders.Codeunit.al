@@ -45,7 +45,7 @@ codeunit 80115 "Magic CRM Readers"
         Sweeping := true;
     end;
 
-    // The page ({entity, records, cursor}) or the sweep ({entity, ids}) the last Run() made.
+    // The page ({entity, records, from, cursor}) or the sweep ({entity, ids}) the last Run() made.
     procedure GetResult(): JsonObject
     begin
         exit(Result);
@@ -55,9 +55,11 @@ codeunit 80115 "Magic CRM Readers"
     var
         List: JsonArray;
         Cursor: Text;
+        ReadFrom: Text;
         PageSize: Integer;
     begin
         Cursor := Records.TextOf(ReadObject, 'cursor');
+        ReadFrom := Cursor;
         PageSize := Records.IntegerOf(ReadObject, 'page_size');
         if PageSize <= 0 then
             PageSize := 200;
@@ -89,9 +91,14 @@ codeunit 80115 "Magic CRM Readers"
         end;
         Page.Add('entity', Records.TextOf(ReadObject, 'entity'));
         Page.Add('records', List);
-        // A whole entity has no cursor: every record goes up every time.
-        if not IsWhole(Records.TextOf(ReadObject, 'entity')) then
+        // A whole entity has no cursor: every record goes up every time. The others carry the cursor
+        // they were read from too (`from`, not the ledger window's `from` date): Magic CRM moves its
+        // cursor only from there, so a page read from a cursor that has moved since changes nothing
+        // (CRM-530).
+        if not IsWhole(Records.TextOf(ReadObject, 'entity')) then begin
+            Page.Add('from', ReadFrom);
             Page.Add('cursor', Cursor);
+        end;
     end;
 
     local procedure IsWhole(ReadEntity: Text): Boolean
