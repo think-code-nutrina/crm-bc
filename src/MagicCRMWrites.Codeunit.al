@@ -78,34 +78,57 @@ codeunit 80114 "Magic CRM Writes"
 
     // ---------- a create ----------
 
-    // First what it would create is looked for (`lookup`): a create whose answer was lost is then
-    // sent again and finds the record it made, with no state kept here (PRD 0036 D6). Rejected: a
-    // CRM-id field on Customer and Contact, or a mapping table, which would be state in Business
-    // Central that erp_links already holds.
+    // The record is made under Magic CRM's request id, `create_id`, as its SystemId, and looked for
+    // by it first: a create whose answer was lost is sent again and finds the record it made, with no
+    // state kept here and whatever the record has or lacks (PRD 0036 D6, CRM-523). The SystemId's
+    // unique index also stops two runs from both making it. Only an item is still looked for by its
+    // number too - a number is its key, and one made by hand is the same item. A customer or a person
+    // is not looked for by tax ID or email any more: a match is a question for a person, which Magic
+    // CRM asks before it sends the create, and "create a second one anyway" must make a second one.
+    // Without `create_id` (a Magic CRM from before it), `lookup` alone, as before.
+    // Rejected: a CRM-id field on Customer and Contact, or a mapping table, which would be state in
+    // Business Central that erp_links already holds.
     local procedure Create(Entity: Text; Work: JsonObject; var Outcome: Text; var Answer: JsonObject)
     var
         RecRef: RecordRef;
         Contact: Record Contact;
         Body: JsonObject;
         CompanyNo: Code[20];
+        CreateId: Guid;
+        HasCreateId: Boolean;
     begin
         Body := Records.ObjectOf(Work, 'body');
         RefuseUnknown(Entity, Body);
+        HasCreateId := Evaluate(CreateId, Records.TextOf(Work, 'create_id'));
+        if HasCreateId then begin
+            RecRef.Open(TableOf(Entity));
+            if RecRef.GetBySystemId(CreateId) then begin
+                Outcome := 'written';
+                Answer := RecordJsonOf(RecRef);
+                exit;
+            end;
+            RecRef.Close();
+        end;
         if Entity = 'contact' then
             CompanyNo := CompanyOf(Work);
-        if Found(Entity, Records.ObjectOf(Work, 'lookup'), CompanyNo, RecRef) then begin
-            Outcome := 'written';
-            Answer := RecordJsonOf(RecRef);
-            exit;
-        end;
+        if (Entity = 'item') or not HasCreateId then
+            if Found(Entity, Records.ObjectOf(Work, 'lookup'), CompanyNo, RecRef) then begin
+                Outcome := 'written';
+                Answer := RecordJsonOf(RecRef);
+                exit;
+            end;
 
         RecRef.Open(TableOf(Entity));
         RecRef.Init();
+        if HasCreateId then
+            RecRef.Field(RecRef.SystemIdNo()).Value(CreateId);
         // The number first: blank, Insert(true) takes the next from the number series, as the API
         // does. Given, Business Central checks the series allows it.
         if Body.Contains('number') then
             SetField(RecRef, Entity, 'number', Body);
-        RecRef.Insert(true);
+        // With the SystemId given: the insert keeps it instead of making one. OnInsert runs either
+        // way, so the number series, the templates and a customer's company contact are as before.
+        RecRef.Insert(true, HasCreateId);
 
         // A person under its customer's company contact, before anything else: validating the
         // company fills the address in, and the person's own fields then go on top (PRD 0036 D7).
@@ -448,8 +471,9 @@ codeunit 80114 "Magic CRM Writes"
     // The CRM's approved quote, with its lines, as a Business Central sales quote. A quote commits
     // nothing - no stock reserved, nothing posted - which is why it is what the CRM sends (0017 D11).
     // The price is the one the customer was shown; the VAT is Business Central's to work out (D17).
-    // Looked for first by External Document No., the CRM's number: a quote whose answer was lost is
-    // found again instead of being made twice (0017 D16, PRD 0036 D6).
+    // Made under Magic CRM's request id (`create_id`) as its SystemId and looked for by it first, then
+    // by External Document No., the CRM's number: a quote whose answer was lost is found again instead
+    // of being made twice (0017 D16, PRD 0036 D6, CRM-523).
     local procedure CreateQuote(Work: JsonObject; var Outcome: Text; var Answer: JsonObject)
     var
         SalesHeader: Record "Sales Header";
@@ -460,8 +484,17 @@ codeunit 80114 "Magic CRM Writes"
         LineToken: JsonToken;
         Name: Text;
         LineNo: Integer;
+        CreateId: Guid;
+        HasCreateId: Boolean;
     begin
         Body := Records.ObjectOf(Work, 'body');
+        HasCreateId := Evaluate(CreateId, Records.TextOf(Work, 'create_id'));
+        if HasCreateId then
+            if SalesHeader.GetBySystemId(CreateId) then begin
+                Outcome := 'written';
+                Answer := Records.DocumentJson(SalesHeader, true);
+                exit;
+            end;
         Lookup := Records.ObjectOf(Work, 'lookup');
         if (Records.TextOf(Lookup, 'field') = 'externalDocumentNumber') and (Records.TextOf(Lookup, 'value') <> '') then begin
             SalesHeader.SetRange("Document Type", SalesHeader."Document Type"::Quote);
@@ -482,7 +515,9 @@ codeunit 80114 "Magic CRM Writes"
         SalesHeader.Reset();
         SalesHeader.Init();
         SalesHeader.Validate("Document Type", SalesHeader."Document Type"::Quote);
-        SalesHeader.Insert(true);
+        if HasCreateId then
+            SalesHeader.SystemId := CreateId;
+        SalesHeader.Insert(true, HasCreateId);
         SalesHeader.Validate("Sell-to Customer No.", Customer."No.");
         if Records.TextOf(Body, 'documentDate') <> '' then
             SalesHeader.Validate("Document Date", DateOf(Body, 'documentDate'));
