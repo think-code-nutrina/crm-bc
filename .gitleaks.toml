@@ -1,0 +1,14 @@
+# Secret scan, run by CI over the whole history. Extends gitleaks' defaults.
+title = "magic-crm-bc"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Known non-secrets"
+regexes = [
+  # Business Central's API spelling of the item type Non-Inventory (`_x002D_` is a hyphen), quoted in
+  # a comment in MagicCRMWrites. generic-api-key takes it for a key; it is in history, so editing the
+  # comment would not clear the scan.
+  '''Non_x002D_Inventory''',
+]

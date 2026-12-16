@@ -1,0 +1,30 @@
+# A tag sync-<version> publishes MagicCRMSync.app as a GitHub release. The tag must equal app.json's
+# version, so a release always says what it contains. api-<version> and contract-<version> come with
+# Magic CRM API.
+name: Release
+
+on:
+  push:
+    tags: ['sync-*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The tag matches app.json
+        run: |
+          version="$(node -p "require('./app.json').version")"
+          test "${GITHUB_REF_NAME}" = "sync-${version}" || { echo "tag ${GITHUB_REF_NAME} but app.json is ${version}"; exit 1; }
+      - name: Compile
+        run: ./compile.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" MagicCRMSync.app --title "Magic CRM Sync ${GITHUB_REF_NAME#sync-}" --generate-notes

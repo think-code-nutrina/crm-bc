@@ -3,9 +3,10 @@
 # the service is needed, which is why this is used rather than BcContainerHelper's
 # Compile-AppInBcContainer: that one downloads symbols from the development endpoint as a user.
 #
-# From the repository root, on the machine that runs the container (docs/erp-bc-container.md, step 9):
+# From this repository's root, on the machine that runs the container (the Magic CRM repository's
+# docs/erp-bc-container.md, step 9):
 #   docker exec bctest powershell -NoProfile -Command "Remove-Item C:\magiccrm\app -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force C:\magiccrm | Out-Null"
-#   docker cp apps\bc-extension bctest:C:\magiccrm\app
+#   docker cp . bctest:C:\magiccrm\app
 #   docker exec bctest powershell -NoProfile -ExecutionPolicy Bypass -File C:\magiccrm\app\compile.ps1
 # The .app is C:\magiccrm\out\MagicCRMSync.app inside the container.
 $ErrorActionPreference = 'Stop'
