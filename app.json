@@ -1,0 +1,32 @@
+{
+  "id": "c4e1a7b2-6d58-4f3a-9c21-8b0e5d7a41f6",
+  "name": "Magic CRM Sync",
+  "publisher": "Nutrina",
+  "version": "0.4.0.1",
+  "brief": "Syncs this company with Magic CRM. Calls out only.",
+  "description": "A job queue task reads and writes this company's tables and calls Magic CRM. The extension publishes no API.",
+  "privacyStatement": "https://magic-crm.ro/privacy",
+  "EULA": "https://magic-crm.ro/terms",
+  "help": "https://magic-crm.ro",
+  "url": "https://magic-crm.ro",
+  "dependencies": [],
+  "screenshots": [],
+  "platform": "26.0.0.0",
+  "application": "26.0.0.0",
+  "idRanges": [
+    {
+      "from": 80100,
+      "to": 80149
+    }
+  ],
+  "resourceExposurePolicy": {
+    "allowDebugging": false,
+    "allowDownloadingSource": false,
+    "includeSourceInSymbolFile": false
+  },
+  "runtime": "15.0",
+  "target": "Cloud",
+  "features": [
+    "NoImplicitWith"
+  ]
+}
