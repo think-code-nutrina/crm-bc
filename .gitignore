@@ -1,0 +1,4 @@
+# What compile.sh fetches here and makes: Microsoft's symbols and the .app. The compiler and the
+# runtime it fetches live in ~/.cache/magic-crm-al, outside the project (see compile.sh).
+.alpackages/
+*.app
