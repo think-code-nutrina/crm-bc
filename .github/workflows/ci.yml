@@ -1,0 +1,43 @@
+# Every push and pull request: the secret scan over the whole history, the policy check's tests, and
+# a compile of the extension on Linux (compile.sh also checks the policy of the .app it built).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The gitleaks binary, not gitleaks-action: the action needs a paid licence on an organization's
+      # repositories.
+      - name: Secret scan
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact
+      - name: Policy check
+        run: |
+          node --test scripts/
+          node scripts/policy.mjs
+      - name: Cache the AL compiler and symbols
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/magic-crm-al
+            .alpackages
+          key: al-${{ hashFiles('compile.sh', 'app.json') }}
+      - name: Compile
+        run: ./compile.sh

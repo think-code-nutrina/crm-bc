@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Compiles the extension on macOS or Linux, without a Business Central container (PRD 0036).
+# Compiles the extension on macOS or Linux, without a Business Central container (Magic CRM PRD 0036).
 #
-#   apps/bc-extension/compile.sh            -> apps/bc-extension/MagicCRMSync.app
+#   ./compile.sh            -> MagicCRMSync.app
 #
 # What it fetches, once, into ~/.cache/magic-crm-al (AL_CACHE to change it), from public sources only.
 # Not inside this folder: the compiler compiles every .al file under the project, and the AL
@@ -16,7 +16,7 @@
 #
 # Rejected: compiling only in the bctest container (compile.ps1). That needs the Windows machine the
 # container runs on; this needs neither the container nor a sign-in. compile.ps1 stays for the
-# container, where the compiler and symbols are the container's own (docs/erp-bc-container.md, 9.1).
+# container, where the compiler and symbols are the container's own (the Magic CRM repository's docs/erp-bc-container.md, 9.1).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -90,4 +90,4 @@ symbol Microsoft.Application.symbols "$BC_APPS" "Microsoft_Application_"
 # ---------- check ----------
 # The .app this makes is the one uploaded to Business Central: it can be neither debugged nor its
 # source downloaded, whatever app.json said when it was built (CRM-522).
-node "$here/../../scripts/bc-extension-policy.mjs" "$here/MagicCRMSync.app"
+node "$here/scripts/policy.mjs" "$here/MagicCRMSync.app"
