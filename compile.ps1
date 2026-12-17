@@ -1,4 +1,4 @@
-# Compiles the extension inside a Business Central container, with that container's own AL compiler
+# Compiles both extensions inside a Business Central container, with that container's own AL compiler
 # (C:\Run\ALLanguage.vsix) and Microsoft's symbol packages from its own file system. No sign-in to
 # the service is needed, which is why this is used rather than BcContainerHelper's
 # Compile-AppInBcContainer: that one downloads symbols from the development endpoint as a user.
@@ -8,7 +8,11 @@
 #   docker exec bctest powershell -NoProfile -Command "Remove-Item C:\magiccrm\app -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force C:\magiccrm | Out-Null"
 #   docker cp . bctest:C:\magiccrm\app
 #   docker exec bctest powershell -NoProfile -ExecutionPolicy Bypass -File C:\magiccrm\app\compile.ps1
-# The .app is C:\magiccrm\out\MagicCRMSync.app inside the container.
+# The .app files are C:\magiccrm\out\MagicCRMSync.app (push) and MagicCRMApi.app (pull) inside the
+# container. Each build is assembled from src\core and its own folder, as compile.sh does it.
+#
+# Rejected: running scripts/policy.mjs and scripts/contract.mjs here - the container has no Node.js.
+# Run them, or compile.sh, on the machine first.
 $ErrorActionPreference = 'Stop'
 $work = 'C:\magiccrm'
 $alc = Join-Path $work 'alc'
@@ -36,5 +40,14 @@ $exe = Get-ChildItem (Join-Path $alc 'extension\bin') -Recurse -Filter alc.exe |
 if (-not $exe) { $exe = Get-ChildItem (Join-Path $alc 'extension\bin') -Recurse -Filter alc.exe | Select-Object -First 1 }
 $out = Join-Path $work 'out'
 New-Item -ItemType Directory -Force $out | Out-Null
-& $exe.FullName /project:"$work\app" /packagecachepath:"$cache" /out:"$out\MagicCRMSync.app"
-exit $LASTEXITCODE
+foreach ($b in @(@{ Name = 'push'; App = 'MagicCRMSync.app' }, @{ Name = 'api'; App = 'MagicCRMApi.app' })) {
+    $dir = Join-Path $work ('build\' + $b.Name)
+    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force (Join-Path $dir 'src') | Out-Null
+    Copy-Item (Join-Path $work ('app\' + $b.Name + '\app.json')) $dir
+    Copy-Item (Join-Path $work 'app\src\core') (Join-Path $dir 'src\core') -Recurse
+    Copy-Item (Join-Path $work ('app\src\' + $b.Name)) (Join-Path $dir ('src\' + $b.Name)) -Recurse
+    & $exe.FullName /project:"$dir" /packagecachepath:"$cache" /out:"$out\$($b.App)"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+exit 0

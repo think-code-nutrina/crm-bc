@@ -19,6 +19,10 @@ permissionset 80120 "Magic CRM Sync"
     Permissions =
         tabledata "Magic CRM Setup" = R,
         table "Magic CRM Setup" = X,
+        // What may leave (PRD 0045): read by the readers, changed only with Magic CRM Scope Edit.
+        tabledata "Magic CRM Scope Setup" = R,
+        table "Magic CRM Scope Setup" = X,
+        codeunit "Magic CRM Scope" = X,
         codeunit "Magic CRM Sync" = X,
         codeunit "Magic CRM Install" = X,
         codeunit "Magic CRM Task" = X,

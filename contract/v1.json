@@ -1,0 +1,687 @@
+{
+  "contractVersion": "1.0",
+  "description": "The read API Magic CRM calls in a customer's Business Central, and the records the Magic CRM Sync extension sends: the same fields, by either transport. Magic CRM PRD 0045. A published version never changes: an additive change is 1.1, a breaking one 2.0, served beside v1.0.",
+  "route": "/api/{publisher}/{group}/v1.0/companies({companyId})/{entitySet}",
+  "publisher": "magicCrm",
+  "group": "sync",
+  "version": "v1.0",
+  "conventions": {
+    "pages": "Read-only API pages (PageType = API, Editable = false, DataAccessIntent = ReadOnly, ODataKeyFields = SystemId). Field names are Business Central API v2.0's. An enum's value is its name with a character a name cannot hold written _xHHHH_ (a space is _x0020_).",
+    "bound": "Every cursored page stops below Database.MinimumActiveRowVersion(), read committed, so a cursor never passes a row of a transaction still open. A page can come back short while one is: that means read to the end for now.",
+    "scope": "What a page serves is decided in Business Central (Magic CRM Scope Setup, and the pages themselves). A client's $filter narrows it and can never widen it.",
+    "queries": "A cursored read: $filter=<cursor> gt N&$orderby=<cursor>&$top=P. A sweep: $select=id, with server-driven paging (@odata.nextLink). $expand only where an entity lists it.",
+    "etag": "Magic CRM keeps W/\"<systemRowVersion>\" as a record's etag, whichever transport read it; the Magic CRM Sync extension sends it as @odata.etag.",
+    "push": "A field marked \"push\": false is served by the API and not sent by the Magic CRM Sync extension, whose records carry @odata.etag instead of systemRowVersion."
+  },
+  "cursors": {
+    "customer": "systemRowVersion of customers",
+    "contact": "systemRowVersion of contacts",
+    "item": "rv:<items' systemRowVersion>;ile:<itemStockMovements' entryNumber>. After the items whose row changed, the items whose stock moved past ile are read again, each once. A first read starts ile at the newest movement",
+    "order": "h:<salesOrders' systemRowVersion>;l:<salesOrderLines' systemRowVersion>. After the orders whose header changed, the orders of the lines past l. A first read starts l at the newest line",
+    "ledger": "entryNumber of itemLedgerEntries; the window read adds postingDate ge <date>",
+    "customer_entry": "entryNumber of openCustomerEntries, from the start every pass"
+  },
+  "entities": {
+    "customers": {
+      "table": "Customer",
+      "cursor": "systemRowVersion",
+      "scope": "every customer",
+      "why": "A customer is a company in Magic CRM: what deals, quotes, notes and tasks hang off.",
+      "record": "CustomerJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the link"
+        },
+        "number": {
+          "type": "Edm.String",
+          "why": "shown on the company; ties sales and open entries to it"
+        },
+        "displayName": {
+          "type": "Edm.String",
+          "why": "the name; matching by name when there is no tax id"
+        },
+        "taxRegistrationNumber": {
+          "type": "Edm.String",
+          "why": "the tax id (CUI): matched first"
+        },
+        "phoneNumber": {
+          "type": "Edm.String",
+          "why": "reaching the customer"
+        },
+        "email": {
+          "type": "Edm.String",
+          "why": "reaching the customer"
+        },
+        "website": {
+          "type": "Edm.String",
+          "why": "the company's site"
+        },
+        "addressLine1": {
+          "type": "Edm.String",
+          "why": "the address"
+        },
+        "city": {
+          "type": "Edm.String",
+          "why": "the address"
+        },
+        "state": {
+          "type": "Edm.String",
+          "why": "the address (county)"
+        },
+        "postalCode": {
+          "type": "Edm.String",
+          "why": "the address"
+        },
+        "country": {
+          "type": "Edm.String",
+          "why": "the address"
+        },
+        "blocked": {
+          "type": "Edm.String",
+          "why": "warned on a quote"
+        },
+        "creditLimit": {
+          "type": "Edm.Decimal",
+          "why": "beside the balance"
+        },
+        "salespersonCode": {
+          "type": "Edm.String",
+          "why": "the company's owner"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        },
+        "lastModifiedDateTime": {
+          "type": "Edm.DateTimeOffset",
+          "why": "how fresh the record is"
+        }
+      },
+      "expand": {
+        "contactsInformation": {
+          "record": "ContactLink",
+          "why": "ties the customer to its company contact and its people",
+          "fields": {
+            "id": {
+              "type": "Edm.Guid",
+              "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+              "push": false
+            },
+            "contactId": {
+              "type": "Edm.Guid",
+              "why": "the contact"
+            },
+            "contactNumber": {
+              "type": "Edm.String",
+              "why": "the contact's number"
+            },
+            "contactType": {
+              "type": "Edm.String",
+              "why": "Company or Person"
+            }
+          }
+        }
+      }
+    },
+    "contacts": {
+      "table": "Contact",
+      "cursor": "systemRowVersion",
+      "scope": "the people of customers, and their companies' contacts",
+      "why": "The people a salesperson calls and emails.",
+      "record": "ContactJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the link"
+        },
+        "number": {
+          "type": "Edm.String",
+          "why": "the contact's number"
+        },
+        "type": {
+          "type": "Edm.String",
+          "why": "only a Person becomes a contact"
+        },
+        "companyNumber": {
+          "type": "Edm.String",
+          "why": "which customer the person is under"
+        },
+        "displayName": {
+          "type": "Edm.String",
+          "why": "the name"
+        },
+        "jobTitle": {
+          "type": "Edm.String",
+          "why": "the person's role"
+        },
+        "email": {
+          "type": "Edm.String",
+          "why": "reaching the person"
+        },
+        "phoneNumber": {
+          "type": "Edm.String",
+          "why": "reaching the person"
+        },
+        "mobilePhoneNumber": {
+          "type": "Edm.String",
+          "why": "reaching the person"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        },
+        "lastModifiedDateTime": {
+          "type": "Edm.DateTimeOffset",
+          "why": "how fresh the record is"
+        }
+      }
+    },
+    "items": {
+      "table": "Item",
+      "cursor": "systemRowVersion",
+      "scope": "the items Magic CRM Scope Setup's item filter allows",
+      "why": "A quote sent to Business Central must name items it sells; the price list and the assistant read them.",
+      "record": "ItemJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the link"
+        },
+        "number": {
+          "type": "Edm.String",
+          "why": "the SKU"
+        },
+        "displayName": {
+          "type": "Edm.String",
+          "why": "the description"
+        },
+        "itemCategoryCode": {
+          "type": "Edm.String",
+          "why": "grouping on the sales dashboards"
+        },
+        "baseUnitOfMeasureCode": {
+          "type": "Edm.String",
+          "why": "a quote line's unit"
+        },
+        "unitPrice": {
+          "type": "Edm.Decimal",
+          "why": "the list price a quote starts from"
+        },
+        "blocked": {
+          "type": "Edm.Boolean",
+          "why": "refused on a quote"
+        },
+        "inventory": {
+          "type": "Edm.Decimal",
+          "why": "stock"
+        },
+        "unitCost": {
+          "type": "Edm.Decimal",
+          "why": "the purchase cost"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        },
+        "lastModifiedDateTime": {
+          "type": "Edm.DateTimeOffset",
+          "why": "how fresh the record is"
+        }
+      }
+    },
+    "itemStockMovements": {
+      "table": "Item Ledger Entry",
+      "cursor": "entryNumber",
+      "scope": "every entry type, of items in scope",
+      "why": "inventory is a FlowField: a posting moves it without a new version of the item. This finds the items whose stock moved.",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "entryNumber": {
+          "type": "Edm.Int32",
+          "why": "the cursor"
+        },
+        "itemNumber": {
+          "type": "Edm.String",
+          "why": "the item whose stock moved"
+        }
+      }
+    },
+    "salesOrders": {
+      "table": "Sales Header",
+      "cursor": "systemRowVersion",
+      "scope": "orders, of the salespeople Magic CRM Scope Setup allows",
+      "why": "Previous orders on a company's page.",
+      "record": "DocumentJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the link"
+        },
+        "number": {
+          "type": "Edm.String",
+          "why": "the order's number"
+        },
+        "externalDocumentNumber": {
+          "type": "Edm.String",
+          "why": "the customer's reference"
+        },
+        "customerId": {
+          "type": "Edm.Guid",
+          "why": "which company"
+        },
+        "customerNumber": {
+          "type": "Edm.String",
+          "why": "which company"
+        },
+        "customerName": {
+          "type": "Edm.String",
+          "why": "which company"
+        },
+        "orderDate": {
+          "type": "Edm.Date",
+          "why": "when"
+        },
+        "salespersonCode": {
+          "type": "Edm.String",
+          "why": "whose order"
+        },
+        "currencyCode": {
+          "type": "Edm.String",
+          "why": "blank is the company's own"
+        },
+        "status": {
+          "type": "Edm.String",
+          "why": "Draft, Released, In_x0020_Review or Open, as API v2.0 says"
+        },
+        "totalAmountExcludingTax": {
+          "type": "Edm.Decimal",
+          "why": "the total"
+        },
+        "totalTaxAmount": {
+          "type": "Edm.Decimal",
+          "why": "the tax"
+        },
+        "totalAmountIncludingTax": {
+          "type": "Edm.Decimal",
+          "why": "the total with tax"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        },
+        "lastModifiedDateTime": {
+          "type": "Edm.DateTimeOffset",
+          "why": "how fresh the record is"
+        }
+      },
+      "expand": {
+        "salesOrderLines": {
+          "entity": "salesOrderLines",
+          "why": "the order's lines"
+        }
+      }
+    },
+    "salesOrderLines": {
+      "table": "Sales Line",
+      "cursor": "systemRowVersion",
+      "scope": "lines of orders",
+      "why": "Under an order, its lines. On their own, the orders whose lines changed: an edited line does not touch its header. One page serves both.",
+      "record": "LineJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "documentId": {
+          "type": "Edm.Guid",
+          "why": "the order the line is of",
+          "push": false
+        },
+        "sequence": {
+          "type": "Edm.Int32",
+          "why": "the line number"
+        },
+        "lineObjectNumber": {
+          "type": "Edm.String",
+          "why": "the SKU"
+        },
+        "description": {
+          "type": "Edm.String",
+          "why": "the line's text"
+        },
+        "unitOfMeasureCode": {
+          "type": "Edm.String",
+          "why": "the unit"
+        },
+        "quantity": {
+          "type": "Edm.Decimal",
+          "why": "how many"
+        },
+        "unitPrice": {
+          "type": "Edm.Decimal",
+          "why": "the price"
+        },
+        "discountPercent": {
+          "type": "Edm.Decimal",
+          "why": "the discount"
+        },
+        "netAmount": {
+          "type": "Edm.Decimal",
+          "why": "the line's amount"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        }
+      }
+    },
+    "salesQuotes": {
+      "table": "Sales Header",
+      "cursor": "none: swept",
+      "scope": "every quote",
+      "why": "A quote approved in Magic CRM is created once; the sweep finds one deleted in Business Central.",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the link"
+        },
+        "number": {
+          "type": "Edm.String",
+          "why": "the quote's number"
+        }
+      }
+    },
+    "itemLedgerEntries": {
+      "table": "Item Ledger Entry",
+      "cursor": "entryNumber",
+      "scope": "sales entries only (entry type Sale)",
+      "why": "Sales by month, product, customer, zone and salesperson, with margin.",
+      "record": "LedgerJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "entryNumber": {
+          "type": "Edm.Int32",
+          "why": "the cursor"
+        },
+        "postingDate": {
+          "type": "Edm.Date",
+          "why": "when"
+        },
+        "documentType": {
+          "type": "Edm.String",
+          "why": "a shipment or a return"
+        },
+        "documentNumber": {
+          "type": "Edm.String",
+          "why": "which document"
+        },
+        "itemNumber": {
+          "type": "Edm.String",
+          "why": "which product"
+        },
+        "sourceNumber": {
+          "type": "Edm.String",
+          "why": "which customer"
+        },
+        "quantity": {
+          "type": "Edm.Decimal",
+          "why": "how many"
+        },
+        "salesAmountActual": {
+          "type": "Edm.Decimal",
+          "why": "the sales amount"
+        },
+        "costAmountActual": {
+          "type": "Edm.Decimal",
+          "why": "the cost, for margin"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        },
+        "lastModifiedDateTime": {
+          "type": "Edm.DateTimeOffset",
+          "why": "how fresh the record is"
+        }
+      }
+    },
+    "openCustomerEntries": {
+      "table": "Cust. Ledger Entry",
+      "cursor": "entryNumber",
+      "scope": "open entries only",
+      "why": "What a customer owes, what is overdue and since when.",
+      "record": "CustomerEntryJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "entryNumber": {
+          "type": "Edm.Int32",
+          "why": "the cursor"
+        },
+        "customerNumber": {
+          "type": "Edm.String",
+          "why": "whose entry"
+        },
+        "documentType": {
+          "type": "Edm.String",
+          "why": "which document"
+        },
+        "documentNumber": {
+          "type": "Edm.String",
+          "why": "which document"
+        },
+        "description": {
+          "type": "Edm.String",
+          "why": "which invoice"
+        },
+        "postingDate": {
+          "type": "Edm.Date",
+          "why": "when"
+        },
+        "dueDate": {
+          "type": "Edm.Date",
+          "why": "overdue, and by how much"
+        },
+        "currencyCode": {
+          "type": "Edm.String",
+          "why": "blank is the company's own"
+        },
+        "amount": {
+          "type": "Edm.Decimal",
+          "why": "in its own currency"
+        },
+        "remainingAmount": {
+          "type": "Edm.Decimal",
+          "why": "in its own currency"
+        },
+        "remainingAmountLocal": {
+          "type": "Edm.Decimal",
+          "why": "in the company's currency: what adds up into the balance"
+        },
+        "systemRowVersion": {
+          "type": "Edm.Int64",
+          "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
+          "push": false
+        },
+        "lastModifiedDateTime": {
+          "type": "Edm.DateTimeOffset",
+          "why": "how fresh the record is"
+        }
+      }
+    },
+    "dimensions": {
+      "table": "Dimension",
+      "cursor": "none: read whole",
+      "scope": "every dimension",
+      "why": "The list an admin picks from to mirror groupings (zones, segments) onto companies.",
+      "record": "DimensionJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "code": {
+          "type": "Edm.String",
+          "why": "the dimension"
+        },
+        "displayName": {
+          "type": "Edm.String",
+          "why": "its name"
+        }
+      },
+      "expand": {
+        "dimensionValues": {
+          "record": "DimensionValueJson",
+          "why": "the dimension's values",
+          "fields": {
+            "id": {
+              "type": "Edm.Guid",
+              "why": "the OData key",
+              "push": false
+            },
+            "code": {
+              "type": "Edm.String",
+              "why": "the value"
+            },
+            "displayName": {
+              "type": "Edm.String",
+              "why": "its name"
+            }
+          }
+        }
+      }
+    },
+    "customerDimensions": {
+      "table": "Default Dimension",
+      "cursor": "none: read whole, for the codes asked",
+      "scope": "customers' default dimensions only",
+      "why": "Each company's zone or segment.",
+      "record": "DefaultDimensionJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "parentId": {
+          "type": "Edm.Guid",
+          "why": "the customer"
+        },
+        "dimensionCode": {
+          "type": "Edm.String",
+          "why": "which dimension"
+        },
+        "dimensionValueCode": {
+          "type": "Edm.String",
+          "why": "its value"
+        }
+      }
+    },
+    "salespeople": {
+      "table": "Salesperson/Purchaser",
+      "cursor": "none: read whole",
+      "scope": "every salesperson",
+      "why": "A salesperson is a member in Magic CRM: a company's owner, a target's person.",
+      "record": "SalespersonJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "code": {
+          "type": "Edm.String",
+          "why": "the code"
+        },
+        "displayName": {
+          "type": "Edm.String",
+          "why": "the name"
+        },
+        "email": {
+          "type": "Edm.String",
+          "why": "matched to a member"
+        },
+        "jobTitle": {
+          "type": "Edm.String",
+          "why": "the role"
+        },
+        "blocked": {
+          "type": "Edm.Boolean",
+          "why": "no longer selling"
+        }
+      }
+    },
+    "companyInformation": {
+      "table": "Company Information",
+      "cursor": "none: read whole",
+      "scope": "the company",
+      "why": "The books' currency (General Ledger Setup's LCY Code): what every amount without a currency code is in.",
+      "record": "CompanyInformationJson",
+      "fields": {
+        "id": {
+          "type": "Edm.Guid",
+          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
+          "push": false
+        },
+        "currencyCode": {
+          "type": "Edm.String",
+          "why": "the books' currency"
+        }
+      }
+    }
+  },
+  "syncInfo": {
+    "why": "Read before every run: which contract this implements, by whom, and what it serves.",
+    "fields": {
+      "id": {
+        "type": "Edm.Guid",
+        "why": "the OData key",
+        "push": false
+      },
+      "contractVersion": {
+        "type": "Edm.String",
+        "why": "1.0: a client refuses a major version it does not know"
+      },
+      "implementation": {
+        "type": "Edm.String",
+        "why": "Magic CRM API, or a partner's name"
+      },
+      "implementationVersion": {
+        "type": "Edm.String",
+        "why": "its version"
+      },
+      "entities": {
+        "type": "Edm.String",
+        "why": "the entity sets this implementation serves, comma-separated (an API field holds no array); a read of one it does not serve is not asked for"
+      },
+      "localCurrency": {
+        "type": "Edm.String",
+        "why": "the books' currency"
+      },
+      "safeRowVersion": {
+        "type": "Edm.Int64",
+        "why": "the bound a cursored read stops below, for a person checking"
+      }
+    }
+  }
+}

@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# Compiles the extension on macOS or Linux, without a Business Central container (Magic CRM PRD 0036).
+# Compiles both extensions on macOS or Linux, without a Business Central container (Magic CRM PRD
+# 0036, 0045), from one source:
 #
-#   ./compile.sh            -> MagicCRMSync.app
+#   ./compile.sh            -> MagicCRMSync.app (push: src/core + src/push, push/app.json)
+#                              MagicCRMApi.app  (pull: src/core + src/api, api/app.json)
+#
+# AL compiles one folder per app, so each build is assembled in build/<push|api> (gitignored) from
+# core and its own folder: the shared code is copied, not referenced. Rejected: a third app holding
+# core that both depend on - three apps to install and version, and a dependency a partner manages,
+# to save a copy step here.
 #
 # What it fetches, once, into ~/.cache/magic-crm-al (AL_CACHE to change it), from public sources only.
 # Not inside this folder: the compiler compiles every .al file under the project, and the AL
@@ -84,10 +91,23 @@ symbol Microsoft.BusinessFoundation.symbols.f3552374-a1f2-4356-848e-196002525837
 symbol Microsoft.BaseApplication.symbols.437dbf0e-84ff-417a-965d-ed2bb9650972 "$BC_APPS" "Microsoft_Base Application_"
 symbol Microsoft.Application.symbols "$BC_APPS" "Microsoft_Application_"
 
-# ---------- compile ----------
-"$dotnet" "$alc" /project:"$here" /packagecachepath:"$packages" /out:"$here/MagicCRMSync.app"
+# ---------- check the sources ----------
+# What each build may not contain, and the contract both must serve, before anything is compiled.
+node "$here/scripts/policy.mjs"
+node "$here/scripts/contract.mjs"
 
-# ---------- check ----------
-# The .app this makes is the one uploaded to Business Central: it can be neither debugged nor its
-# source downloaded, whatever app.json said when it was built (CRM-522).
-node "$here/scripts/policy.mjs" "$here/MagicCRMSync.app"
+# ---------- compile ----------
+build() { # <push|api> <the .app's name>
+	local dir="$here/build/$1"
+	rm -rf "$dir"
+	mkdir -p "$dir/src"
+	cp "$here/$1/app.json" "$dir/app.json"
+	cp -R "$here/src/core" "$dir/src/core"
+	cp -R "$here/src/$1" "$dir/src/$1"
+	"$dotnet" "$alc" /project:"$dir" /packagecachepath:"$packages" /out:"$here/$2"
+	# The .app this makes is the one uploaded to Business Central: it can be neither debugged nor
+	# its source downloaded, whatever app.json said when it was built (CRM-522).
+	node "$here/scripts/policy.mjs" "$here/$2"
+}
+build push MagicCRMSync.app
+build api MagicCRMApi.app

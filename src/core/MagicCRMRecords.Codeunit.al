@@ -1,4 +1,7 @@
-// A record of Business Central's in the JSON its API v2.0 would have sent.
+// A record of Business Central's in the JSON its API v2.0 would have sent, holding only the fields
+// Magic CRM reads: the contract's (contract/v1.json, checked by scripts/contract.mjs). The Magic CRM
+// API build's pages serve the same fields, so a connection reads the same records by either transport
+// (PRD 0045, What is not exposed: the fields no function in Postgres reads were dropped from both).
 //
 // Postgres already knows what each field of that shape means: the per-record functions that apply a
 // page (erp_apply_customer, erp_apply_item, ...) read the API's field names, its enum encoding (a
@@ -22,9 +25,7 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('id', IdText(Customer.SystemId));
         Json.Add('number', Customer."No.");
         Json.Add('displayName', Customer.Name);
-        Json.Add('type', EnumText(Customer, Customer.FieldNo("Contact Type")));
         Json.Add('addressLine1', Customer.Address);
-        Json.Add('addressLine2', Customer."Address 2");
         Json.Add('city', Customer.City);
         Json.Add('state', Customer.County);
         Json.Add('country', Customer."Country/Region Code");
@@ -33,7 +34,6 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('email', Customer."E-Mail");
         Json.Add('website', Customer."Home Page");
         Json.Add('taxRegistrationNumber', Customer."VAT Registration No.");
-        Json.Add('currencyCode', Customer."Currency Code");
         // An enum whose "not blocked" is a single space: _x0020_, as the first real pull met it.
         Json.Add('blocked', EnumText(Customer, Customer.FieldNo(Blocked)));
         Json.Add('salespersonCode', Customer."Salesperson Code");
@@ -58,7 +58,7 @@ codeunit 80113 "Magic CRM Records"
         Contact.SetRange("Company No.", CompanyNo);
         if Contact.FindSet() then
             repeat
-                List.Add(ContactLink(Contact, Customer));
+                List.Add(ContactLink(Contact));
             until Contact.Next() = 0;
     end;
 
@@ -77,14 +77,11 @@ codeunit 80113 "Magic CRM Records"
         exit('');
     end;
 
-    local procedure ContactLink(Contact: Record Contact; Customer: Record Customer) Json: JsonObject
+    local procedure ContactLink(Contact: Record Contact) Json: JsonObject
     begin
         Json.Add('contactId', IdText(Contact.SystemId));
         Json.Add('contactNumber', Contact."No.");
-        Json.Add('contactName', Contact.Name);
         Json.Add('contactType', EnumText(Contact, Contact.FieldNo(Type)));
-        Json.Add('relatedId', IdText(Customer.SystemId));
-        Json.Add('relatedType', 'Customer');
     end;
 
     procedure ContactJson(Contact: Record Contact) Json: JsonObject
@@ -96,7 +93,6 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('displayName', Contact.Name);
         Json.Add('jobTitle', Contact."Job Title");
         Json.Add('companyNumber', Contact."Company No.");
-        Json.Add('companyName', Contact."Company Name");
         Json.Add('phoneNumber', Contact."Phone No.");
         Json.Add('mobilePhoneNumber', Contact."Mobile Phone No.");
         Json.Add('email', Contact."E-Mail");
@@ -111,23 +107,17 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('id', IdText(Item.SystemId));
         Json.Add('number', Item."No.");
         Json.Add('displayName', Item.Description);
-        // Non-Inventory is Non_x002D_Inventory, on the way in as on the way out (GER-181).
-        Json.Add('type', EnumText(Item, Item.FieldNo(Type)));
         Json.Add('itemCategoryCode', Item."Item Category Code");
         Json.Add('blocked', Item.Blocked);
-        Json.Add('gtin', Item.GTIN);
         Json.Add('inventory', Item.Inventory);
         Json.Add('unitPrice', Item."Unit Price");
         Json.Add('unitCost', Item."Unit Cost");
         Json.Add('baseUnitOfMeasureCode', Item."Base Unit of Measure");
-        Json.Add('generalProductPostingGroupCode', Item."Gen. Prod. Posting Group");
-        Json.Add('inventoryPostingGroupCode', Item."Inventory Posting Group");
-        Json.Add('taxGroupCode', Item."Tax Group Code");
         Json.Add('lastModifiedDateTime', Stamp(Item.SystemModifiedAt));
     end;
 
-    // An order and a quote: the same header, two dates named differently, lines under each
-    // (salesOrderLines, salesQuoteLines).
+    // An order and a quote: the same header, lines under each (salesOrderLines, salesQuoteLines). A
+    // quote is sent this way only as the answer to the write that made it.
     procedure DocumentJson(SalesHeader: Record "Sales Header"; WithLines: Boolean) Json: JsonObject
     var
         Customer: Record Customer;
@@ -139,13 +129,8 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('id', IdText(SalesHeader.SystemId));
         Json.Add('number', SalesHeader."No.");
         Json.Add('externalDocumentNumber', SalesHeader."External Document No.");
-        if IsQuote then begin
-            Json.Add('documentDate', DateText(SalesHeader."Document Date"));
-            Json.Add('validUntilDate', DateText(SalesHeader."Quote Valid Until Date"));
-        end else begin
+        if not IsQuote then
             Json.Add('orderDate', DateText(SalesHeader."Order Date"));
-            Json.Add('requestedDeliveryDate', DateText(SalesHeader."Requested Delivery Date"));
-        end;
         if Customer.Get(SalesHeader."Sell-to Customer No.") then
             Json.Add('customerId', IdText(Customer.SystemId));
         Json.Add('customerNumber', SalesHeader."Sell-to Customer No.");
@@ -169,8 +154,8 @@ codeunit 80113 "Magic CRM Records"
     end;
 
     // The API's names for the header's status. Its Open is a released document waiting on a
-    // prepayment; an open document is Draft.
-    local procedure DocumentStatus(SalesHeader: Record "Sales Header"): Text
+    // prepayment; an open document is Draft. The orders page says the same.
+    procedure DocumentStatus(SalesHeader: Record "Sales Header"): Text
     begin
         case SalesHeader.Status of
             SalesHeader.Status::Open:
@@ -193,48 +178,20 @@ codeunit 80113 "Magic CRM Records"
         SalesLine.SetRange("Document No.", SalesHeader."No.");
         if SalesLine.FindSet() then
             repeat
-                List.Add(LineJson(SalesHeader, SalesLine));
+                List.Add(LineJson(SalesLine));
             until SalesLine.Next() = 0;
     end;
 
-    local procedure LineJson(SalesHeader: Record "Sales Header"; SalesLine: Record "Sales Line") Json: JsonObject
-    var
-        Item: Record Item;
+    local procedure LineJson(SalesLine: Record "Sales Line") Json: JsonObject
     begin
-        Json.Add('@odata.etag', ETag(SalesLine.SystemRowVersion));
-        Json.Add('id', IdText(SalesLine.SystemId));
-        Json.Add('documentId', IdText(SalesHeader.SystemId));
         Json.Add('sequence', SalesLine."Line No.");
-        if (SalesLine.Type = SalesLine.Type::Item) and Item.Get(SalesLine."No.") then
-            Json.Add('itemId', IdText(Item.SystemId));
-        Json.Add('lineType', LineType(SalesLine));
         Json.Add('lineObjectNumber', SalesLine."No.");
         Json.Add('description', SalesLine.Description);
         Json.Add('unitOfMeasureCode', SalesLine."Unit of Measure Code");
         Json.Add('quantity', SalesLine.Quantity);
         Json.Add('unitPrice', SalesLine."Unit Price");
         Json.Add('discountPercent', SalesLine."Line Discount %");
-        Json.Add('taxPercent', SalesLine."VAT %");
         Json.Add('netAmount', SalesLine.Amount);
-    end;
-
-    local procedure LineType(SalesLine: Record "Sales Line"): Text
-    begin
-        case SalesLine.Type of
-            SalesLine.Type::" ":
-                exit('Comment');
-            SalesLine.Type::Item:
-                exit('Item');
-            SalesLine.Type::"G/L Account":
-                exit('Account');
-            SalesLine.Type::Resource:
-                exit('Resource');
-            SalesLine.Type::"Fixed Asset":
-                exit('Fixed_x0020_Asset');
-            SalesLine.Type::"Charge (Item)":
-                exit('Charge');
-        end;
-        exit(EnumText(SalesLine, SalesLine.FieldNo(Type)));
     end;
 
     // The amounts are sums over value entries.
@@ -242,18 +199,14 @@ codeunit 80113 "Magic CRM Records"
     begin
         Entry.CalcFields("Sales Amount (Actual)", "Cost Amount (Actual)");
         Json.Add('@odata.etag', ETag(Entry.SystemRowVersion));
-        Json.Add('id', IdText(Entry.SystemId));
         Json.Add('entryNumber', Entry."Entry No.");
         Json.Add('itemNumber', Entry."Item No.");
         Json.Add('postingDate', DateText(Entry."Posting Date"));
-        Json.Add('entryType', EnumText(Entry, Entry.FieldNo("Entry Type")));
         Json.Add('sourceNumber', Entry."Source No.");
-        Json.Add('sourceType', EnumText(Entry, Entry.FieldNo("Source Type")));
         Json.Add('documentNumber', Entry."Document No.");
         // Sales_x0020_Shipment: compared with the plain name, every page of a real ledger was
         // refused once (GER-180).
         Json.Add('documentType', EnumText(Entry, Entry.FieldNo("Document Type")));
-        Json.Add('description', Entry.Description);
         Json.Add('quantity', Entry.Quantity);
         Json.Add('salesAmountActual', Entry."Sales Amount (Actual)");
         Json.Add('costAmountActual', Entry."Cost Amount (Actual)");
@@ -267,7 +220,6 @@ codeunit 80113 "Magic CRM Records"
     begin
         Entry.CalcFields(Amount, "Remaining Amount", "Remaining Amt. (LCY)");
         Json.Add('@odata.etag', ETag(Entry.SystemRowVersion));
-        Json.Add('id', IdText(Entry.SystemId));
         Json.Add('entryNumber', Entry."Entry No.");
         Json.Add('customerNumber', Entry."Customer No.");
         Json.Add('postingDate', DateText(Entry."Posting Date"));
@@ -288,68 +240,40 @@ codeunit 80113 "Magic CRM Records"
         DimensionValue: Record "Dimension Value";
         Values: JsonArray;
     begin
-        Json.Add('@odata.etag', ETag(Dimension.SystemRowVersion));
-        Json.Add('id', IdText(Dimension.SystemId));
         Json.Add('code', Dimension.Code);
         Json.Add('displayName', Dimension.Name);
-        Json.Add('lastModifiedDateTime', Stamp(Dimension.SystemModifiedAt));
         DimensionValue.SetRange("Dimension Code", Dimension.Code);
         if DimensionValue.FindSet() then
             repeat
-                Values.Add(DimensionValueJson(Dimension, DimensionValue));
+                Values.Add(DimensionValueJson(DimensionValue));
             until DimensionValue.Next() = 0;
         Json.Add('dimensionValues', Values);
     end;
 
-    local procedure DimensionValueJson(Dimension: Record Dimension; DimensionValue: Record "Dimension Value") Json: JsonObject
+    local procedure DimensionValueJson(DimensionValue: Record "Dimension Value") Json: JsonObject
     begin
-        Json.Add('@odata.etag', ETag(DimensionValue.SystemRowVersion));
-        Json.Add('id', IdText(DimensionValue.SystemId));
         Json.Add('code', DimensionValue.Code);
-        Json.Add('dimensionId', IdText(Dimension.SystemId));
         Json.Add('displayName', DimensionValue.Name);
-        Json.Add('lastModifiedDateTime', Stamp(DimensionValue.SystemModifiedAt));
     end;
 
+    // A customer's value of a dimension. The default dimensions of vendors and items are never read.
     procedure DefaultDimensionJson(DefaultDimension: Record "Default Dimension") Json: JsonObject
     var
         Customer: Record Customer;
-        Dimension: Record Dimension;
-        DimensionValue: Record "Dimension Value";
     begin
-        Json.Add('@odata.etag', ETag(DefaultDimension.SystemRowVersion));
-        Json.Add('id', IdText(DefaultDimension.SystemId));
-        case DefaultDimension."Table ID" of
-            Database::Customer:
-                begin
-                    Json.Add('parentType', 'Customer');
-                    if Customer.Get(DefaultDimension."No.") then
-                        Json.Add('parentId', IdText(Customer.SystemId));
-                end;
-            Database::Vendor:
-                Json.Add('parentType', 'Vendor');
-            Database::Item:
-                Json.Add('parentType', 'Item');
-        end;
-        if Dimension.Get(DefaultDimension."Dimension Code") then
-            Json.Add('dimensionId', IdText(Dimension.SystemId));
+        if Customer.Get(DefaultDimension."No.") then
+            Json.Add('parentId', IdText(Customer.SystemId));
         Json.Add('dimensionCode', DefaultDimension."Dimension Code");
-        if DimensionValue.Get(DefaultDimension."Dimension Code", DefaultDimension."Dimension Value Code") then
-            Json.Add('dimensionValueId', IdText(DimensionValue.SystemId));
         Json.Add('dimensionValueCode', DefaultDimension."Dimension Value Code");
-        Json.Add('lastModifiedDateTime', Stamp(DefaultDimension.SystemModifiedAt));
     end;
 
     procedure SalespersonJson(Salesperson: Record "Salesperson/Purchaser") Json: JsonObject
     begin
-        Json.Add('@odata.etag', ETag(Salesperson.SystemRowVersion));
-        Json.Add('id', IdText(Salesperson.SystemId));
         Json.Add('code', Salesperson.Code);
         Json.Add('displayName', Salesperson.Name);
         Json.Add('email', Salesperson."E-Mail");
         Json.Add('jobTitle', Salesperson."Job Title");
         Json.Add('blocked', Salesperson.Blocked);
-        Json.Add('lastModifiedDateTime', Stamp(Salesperson.SystemModifiedAt));
     end;
 
     // The API's companyInformation.currencyCode is the books' currency, General Ledger Setup's LCY
@@ -359,11 +283,7 @@ codeunit 80113 "Magic CRM Records"
         GLSetup: Record "General Ledger Setup";
     begin
         if GLSetup.Get() then;
-        Json.Add('@odata.etag', ETag(CompanyInformation.SystemRowVersion));
-        Json.Add('id', IdText(CompanyInformation.SystemId));
-        Json.Add('displayName', CompanyInformation.Name);
         Json.Add('currencyCode', GLSetup."LCY Code");
-        Json.Add('lastModifiedDateTime', Stamp(CompanyInformation.SystemModifiedAt));
     end;
 
     // ---------- values ----------
