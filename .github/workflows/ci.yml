@@ -1,5 +1,6 @@
-# Every push and pull request: the secret scan over the whole history, the policy check's tests, and
-# a compile of the extension on Linux (compile.sh also checks the policy of the .app it built).
+# Every push and pull request: the secret scan over the whole history, the policy and contract checks
+# and their tests, and a compile of both extensions on Linux (compile.sh also checks the policy of
+# each .app it built).
 name: CI
 
 on:
@@ -28,16 +29,17 @@ jobs:
         run: |
           curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
           ./gitleaks detect --source . --config .gitleaks.toml --redact
-      - name: Policy check
+      - name: Policy and contract checks
         run: |
-          node --test scripts/
+          node --test scripts/*.test.mjs tests/*.test.mjs
           node scripts/policy.mjs
+          node scripts/contract.mjs
       - name: Cache the AL compiler and symbols
         uses: actions/cache@v4
         with:
           path: |
             ~/.cache/magic-crm-al
             .alpackages
-          key: al-${{ hashFiles('compile.sh', 'app.json') }}
+          key: al-${{ hashFiles('compile.sh', 'push/app.json', 'api/app.json') }}
       - name: Compile
         run: ./compile.sh

@@ -2,3 +2,8 @@
 # runtime it fetches live in ~/.cache/magic-crm-al, outside the project (see compile.sh).
 .alpackages/
 *.app
+# compile.sh assembles each build here, from src/core and its own folder.
+build/
+# The go/no-go test's credentials.
+tests/.env
+tests/.env.vault

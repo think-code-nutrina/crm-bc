@@ -5,7 +5,7 @@ permissionset 80121 "Magic CRM Admin"
 {
     Assignable = true;
     Caption = 'Magic CRM Admin';
-    IncludedPermissionSets = "Magic CRM Sync";
+    IncludedPermissionSets = "Magic CRM Sync", "Magic CRM Scope Edit";
     Permissions =
         tabledata "Magic CRM Setup" = RIMD,
         codeunit "Magic CRM Connect" = X,
