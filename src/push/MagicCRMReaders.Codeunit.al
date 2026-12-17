@@ -14,6 +14,11 @@
 // A page holds at most page_size records, in cursor order, and fewer only when the table has nothing
 // more past the cursor: that is how Postgres knows the entity is read to its end.
 //
+// What is read, and up to where, is Magic CRM Scope's, as for the Magic CRM API's pages (PRD 0045):
+// every cursored read stops below the safe row version, read committed, so a row of a transaction
+// still open is never passed by the cursor; contacts are the people of customers; items and orders
+// are those Magic CRM Scope Setup allows. A record out of scope still moves the cursor past it.
+//
 // Run one piece at a time through `if Readers.Run()` (codeunit Magic CRM Sync): a read that fails -
 // a permission the job queue's user lacks, a record that will not format - is skipped for this round
 // and the others still go up.
@@ -117,8 +122,9 @@ codeunit 80115 "Magic CRM Readers"
         Customer: Record Customer;
         Taken: Integer;
     begin
+        Customer.ReadIsolation := IsolationLevel::ReadCommitted;
         Customer.SetCurrentKey(SystemRowVersion);
-        Customer.SetFilter(SystemRowVersion, '>%1', BigOf(Cursor));
+        Customer.SetFilter(SystemRowVersion, '>%1&<%2', BigOf(Cursor), Scope.SafeRowVersion());
         if Customer.FindSet() then
             repeat
                 List.Add(Records.CustomerJson(Customer, true));
@@ -133,13 +139,16 @@ codeunit 80115 "Magic CRM Readers"
         Contact: Record Contact;
         Taken: Integer;
     begin
+        Contact.ReadIsolation := IsolationLevel::ReadCommitted;
         Contact.SetCurrentKey(SystemRowVersion);
-        Contact.SetFilter(SystemRowVersion, '>%1', BigOf(Cursor));
+        Contact.SetFilter(SystemRowVersion, '>%1&<%2', BigOf(Cursor), Scope.SafeRowVersion());
         if Contact.FindSet() then
             repeat
-                List.Add(Records.ContactJson(Contact));
+                if Scope.ContactInScope(Contact) then begin
+                    List.Add(Records.ContactJson(Contact));
+                    Taken += 1;
+                end;
                 Cursor := BigText(Contact.SystemRowVersion);
-                Taken += 1;
             until (Contact.Next() = 0) or (Taken >= PageSize);
         exit(Cursor);
     end;
@@ -157,34 +166,40 @@ codeunit 80115 "Magic CRM Readers"
         Entry: Record "Item Ledger Entry";
         Seen: Dictionary of [Code[20], Boolean];
         RowVersion: BigInteger;
+        Safe: BigInteger;
         EntryNo: Integer;
         Taken: Integer;
     begin
+        Safe := Scope.SafeRowVersion();
         RowVersion := BigOf(Part(Cursor, 'rv'));
+        Entry.ReadIsolation := IsolationLevel::ReadCommitted;
+        Entry.SetFilter(SystemRowVersion, '<%1', Safe);
         if Part(Cursor, 'ile') <> '' then
             EntryNo := IntegerOfText(Part(Cursor, 'ile'))
         else
             if Entry.FindLast() then
                 EntryNo := Entry."Entry No.";
 
+        Item.ReadIsolation := IsolationLevel::ReadCommitted;
         Item.SetCurrentKey(SystemRowVersion);
-        Item.SetFilter(SystemRowVersion, '>%1', RowVersion);
+        Item.SetFilter(SystemRowVersion, '>%1&<%2', RowVersion, Safe);
         if Item.FindSet() then
             repeat
-                List.Add(Records.ItemJson(Item));
-                Seen.Add(Item."No.", true);
+                if Scope.ItemInScope(Item) then begin
+                    List.Add(Records.ItemJson(Item));
+                    Seen.Add(Item."No.", true);
+                    Taken += 1;
+                end;
                 RowVersion := Item.SystemRowVersion;
-                Taken += 1;
             until (Item.Next() = 0) or (Taken >= PageSize);
 
         if Taken < PageSize then begin
-            Entry.Reset();
             Entry.SetFilter("Entry No.", '>%1', EntryNo);
             if Entry.FindSet() then
                 repeat
                     if not Seen.ContainsKey(Entry."Item No.") then begin
                         Seen.Add(Entry."Item No.", true);
-                        if Item.Get(Entry."Item No.") then begin
+                        if Scope.ItemNumberInScope(Entry."Item No.") and Item.Get(Entry."Item No.") then begin
                             List.Add(Records.ItemJson(Item));
                             Taken += 1;
                         end;
@@ -208,21 +223,27 @@ codeunit 80115 "Magic CRM Readers"
         Seen: Dictionary of [Code[20], Boolean];
         HeaderVersion: BigInteger;
         LineVersion: BigInteger;
+        Safe: BigInteger;
         Taken: Integer;
     begin
+        Safe := Scope.SafeRowVersion();
         HeaderVersion := BigOf(Part(Cursor, 'h'));
+        SalesLine.ReadIsolation := IsolationLevel::ReadCommitted;
         if Part(Cursor, 'l') <> '' then
             LineVersion := BigOf(Part(Cursor, 'l'))
         else begin
             SalesLine.SetCurrentKey(SystemRowVersion);
             SalesLine.SetRange("Document Type", SalesLine."Document Type"::Order);
+            SalesLine.SetFilter(SystemRowVersion, '<%1', Safe);
             if SalesLine.FindLast() then
                 LineVersion := SalesLine.SystemRowVersion;
         end;
 
+        SalesHeader.ReadIsolation := IsolationLevel::ReadCommitted;
         SalesHeader.SetCurrentKey(SystemRowVersion);
         SalesHeader.SetRange("Document Type", SalesHeader."Document Type"::Order);
-        SalesHeader.SetFilter(SystemRowVersion, '>%1', HeaderVersion);
+        Scope.ApplyOrderScope(SalesHeader);
+        SalesHeader.SetFilter(SystemRowVersion, '>%1&<%2', HeaderVersion, Safe);
         if SalesHeader.FindSet() then
             repeat
                 List.Add(Records.DocumentJson(SalesHeader, true));
@@ -235,12 +256,16 @@ codeunit 80115 "Magic CRM Readers"
             SalesLine.Reset();
             SalesLine.SetCurrentKey(SystemRowVersion);
             SalesLine.SetRange("Document Type", SalesLine."Document Type"::Order);
-            SalesLine.SetFilter(SystemRowVersion, '>%1', LineVersion);
+            SalesLine.SetFilter(SystemRowVersion, '>%1&<%2', LineVersion, Safe);
+            // The header is looked up with the scope still on it: a line of an order out of scope
+            // finds nothing, and only moves the cursor.
+            SalesHeader.SetRange(SystemRowVersion);
             if SalesLine.FindSet() then
                 repeat
                     if not Seen.ContainsKey(SalesLine."Document No.") then begin
                         Seen.Add(SalesLine."Document No.", true);
-                        if SalesHeader.Get(SalesHeader."Document Type"::Order, SalesLine."Document No.") then begin
+                        SalesHeader.SetRange("No.", SalesLine."Document No.");
+                        if SalesHeader.FindFirst() then begin
                             List.Add(Records.DocumentJson(SalesHeader, true));
                             Taken += 1;
                         end;
@@ -262,7 +287,9 @@ codeunit 80115 "Magic CRM Readers"
         FromDate: Date;
         Taken: Integer;
     begin
+        Entry.ReadIsolation := IsolationLevel::ReadCommitted;
         Entry.SetRange("Entry Type", Entry."Entry Type"::Sale);
+        Entry.SetFilter(SystemRowVersion, Scope.BoundFilter());
         Entry.SetFilter("Entry No.", '>%1', IntegerOfText(Cursor));
         if FromText <> '' then begin
             if not Evaluate(FromDate, FromText, 9) then
@@ -289,7 +316,9 @@ codeunit 80115 "Magic CRM Readers"
         Entry: Record "Cust. Ledger Entry";
         Taken: Integer;
     begin
+        Entry.ReadIsolation := IsolationLevel::ReadCommitted;
         Entry.SetRange(Open, true);
+        Entry.SetFilter(SystemRowVersion, Scope.BoundFilter());
         Entry.SetFilter("Entry No.", '>%1', IntegerOfText(Cursor));
         if Entry.FindSet() then
             repeat
@@ -415,10 +444,11 @@ codeunit 80115 "Magic CRM Readers"
     var
         Contact: Record Contact;
     begin
-        Contact.SetLoadFields("No.");
+        Contact.SetLoadFields("No.", "Company No.");
         if Contact.FindSet() then
             repeat
-                Ids.Add(Records.IdText(Contact.SystemId));
+                if Scope.ContactInScope(Contact) then
+                    Ids.Add(Records.IdText(Contact.SystemId));
             until Contact.Next() = 0;
     end;
 
@@ -429,7 +459,8 @@ codeunit 80115 "Magic CRM Readers"
         Item.SetLoadFields("No.");
         if Item.FindSet() then
             repeat
-                Ids.Add(Records.IdText(Item.SystemId));
+                if Scope.ItemInScope(Item) then
+                    Ids.Add(Records.IdText(Item.SystemId));
             until Item.Next() = 0;
     end;
 
@@ -439,6 +470,8 @@ codeunit 80115 "Magic CRM Readers"
     begin
         SalesHeader.SetLoadFields("No.");
         SalesHeader.SetRange("Document Type", DocumentType);
+        if DocumentType = DocumentType::Order then
+            Scope.ApplyOrderScope(SalesHeader);
         if SalesHeader.FindSet() then
             repeat
                 Ids.Add(Records.IdText(SalesHeader.SystemId));
@@ -483,6 +516,7 @@ codeunit 80115 "Magic CRM Readers"
 
     var
         Records: Codeunit "Magic CRM Records";
+        Scope: Codeunit "Magic CRM Scope";
         Piece: JsonObject;
         Result: JsonObject;
         Entity: Text;

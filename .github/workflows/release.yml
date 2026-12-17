@@ -1,11 +1,14 @@
-# A tag sync-<version> publishes MagicCRMSync.app as a GitHub release. The tag must equal app.json's
-# version, so a release always says what it contains. api-<version> and contract-<version> come with
-# Magic CRM API.
+# A tag publishes a GitHub release:
+#   sync-<version>      MagicCRMSync.app, the version in push/app.json
+#   api-<version>       MagicCRMApi.app, the version in api/app.json
+#   contract-<version>  contract/v<major>.json, whose contractVersion it must be
+# The tag must equal what it names, so a release always says what it contains. A published contract
+# version never changes: an additive change is a new minor version, a breaking one a new major.
 name: Release
 
 on:
   push:
-    tags: ['sync-*']
+    tags: ['sync-*', 'api-*', 'contract-*']
 
 permissions:
   contents: write
@@ -18,13 +21,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: The tag matches app.json
+      - name: What the tag names
+        id: what
         run: |
-          version="$(node -p "require('./app.json').version")"
-          test "${GITHUB_REF_NAME}" = "sync-${version}" || { echo "tag ${GITHUB_REF_NAME} but app.json is ${version}"; exit 1; }
+          tag="${GITHUB_REF_NAME}"
+          case "$tag" in
+            sync-*) version="$(node -p "require('./push/app.json').version")"; asset=MagicCRMSync.app; title="Magic CRM Sync ${tag#sync-}"; want="sync-${version}" ;;
+            api-*) version="$(node -p "require('./api/app.json').version")"; asset=MagicCRMApi.app; title="Magic CRM API ${tag#api-}"; want="api-${version}" ;;
+            contract-*) major="${tag#contract-}"; major="${major%%.*}"; asset="contract/v${major}.json"; version="$(node -p "require('./${asset}').contractVersion")"; title="Contract ${tag#contract-}"; want="contract-${version}" ;;
+          esac
+          test "$tag" = "$want" || { echo "tag $tag, but the source says $want"; exit 1; }
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
       - name: Compile
+        if: ${{ !startsWith(github.ref_name, 'contract-') }}
         run: ./compile.sh
+      - name: Check the contract
+        if: ${{ startsWith(github.ref_name, 'contract-') }}
+        run: node scripts/contract.mjs
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" MagicCRMSync.app --title "Magic CRM Sync ${GITHUB_REF_NAME#sync-}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" "${{ steps.what.outputs.asset }}" --title "${{ steps.what.outputs.title }}" --generate-notes
