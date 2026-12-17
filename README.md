@@ -6,10 +6,43 @@ reads, what it writes and where it sends it, and build on it.
 
 [Română](README.ro.md)
 
-## What it is today: Magic CRM Sync (push)
+## Two extensions, one source
 
-**Magic CRM Sync** runs inside Business Central and calls out. Nothing in Business Central has to be
-reachable from the internet.
+Two builds come from this repository. A company installs one of them, never both (they share object
+ids, so Business Central refuses the second).
+
+| | **Magic CRM Sync** (push) | **Magic CRM API** (pull) |
+| --- | --- | --- |
+| Who calls | Business Central calls Magic CRM | Magic CRM calls Business Central |
+| Sources | `src/core` + `src/push`, `push/app.json` | `src/core` + `src/api`, `api/app.json` |
+| Contains | a job queue task, an HTTP client, the sync account's password (isolated storage, `SecretText`) | read-only API pages under `/api/magicCrm/sync/v1.0/` |
+| Never contains | an API page, a web service | an HTTP client, a job queue entry, a stored credential, a web service |
+| Writes to Business Central | yes, what Magic CRM hands it (customers, contacts, items, quotes) | no: v1 only reads |
+
+What each build may not contain is checked on every build (`scripts/policy.mjs`), so it is a
+property of the binary, not a setting.
+
+### What both read, and up to where
+
+`src/core` holds what both share:
+
+- **Magic CRM Scope** decides what leaves Business Central: contacts are only the people of customers
+  (vendors' and prospects' people stay); items are those **Magic CRM Scope** (the setup page) allows,
+  as a filter built with Business Central's own filter page; orders are those of the salespeople it
+  names, when it names any. Blank is everything.
+- Every incremental read stops below `Database.MinimumActiveRowVersion()`, read committed, so its
+  cursor never passes a row whose transaction is still open.
+- **Magic CRM Records** writes a record in the JSON Business Central's API v2.0 uses, holding only the
+  fields Magic CRM reads.
+
+### The contract
+
+[`contract/v1.json`](contract/v1.json) is every entity set, every field and why Magic CRM reads it,
+each entity's scope and cursor, and `syncInfo`. `scripts/contract.mjs` holds both builds to it: the
+API pages must serve exactly its fields, and the records Magic CRM Sync sends must hold exactly them
+too. A partner can build their own implementation of it.
+
+### Magic CRM Sync (push)
 
 - A job queue entry runs every 15 minutes, as a user holding the **Magic CRM Sync** permission set.
 - Each run asks Magic CRM what is due (one HTTPS call to `app.magic-crm.ro`), reads those records
@@ -18,45 +51,41 @@ reachable from the internet.
 - When Magic CRM hands it a write (a customer, a contact, an item or a sales quote created or changed
   in the CRM), it makes it, and reports what Business Central did. A record changed on both sides
   is not overwritten: it becomes a conflict a person answers in Magic CRM.
-- The sync account's password is kept in Business Central's isolated storage, as `SecretText`.
-- It publishes no API and no web service.
 
-| Permission set | For |
-| --- | --- |
-| **Magic CRM Sync** | the user the job queue runs as: reads what the sync reads, inserts and modifies what it writes. Nothing is deleted |
-| **Magic CRM Admin** | whoever sets the sync up and presses **Connect** on **Magic CRM Setup**: the only set that changes the setup |
+### Magic CRM API (pull)
 
-The extension can be neither debugged nor its source downloaded from a Business Central it is
-installed on (`resourceExposurePolicy` in `app.json`, checked by `scripts/policy.mjs`). The source
-is public; a running sync's memory, where the password and tokens are, is not.
+**Installing it, creating its credentials and testing it (GO or NO-GO): [docs/api.md](docs/api.md).**
 
-## What is coming: Magic CRM API (pull)
+Read-only API pages (`Editable = false`, `DataAccessIntent = ReadOnly`), one per entity set, at
+`<base>/api/magicCrm/sync/v1.0/companies(<id>)/<entitySet>`, and `syncInfo`, which says which
+contract it implements and what it serves. Magic CRM signs in as a user holding **Magic CRM API -
+Read**: with an Entra application (online) or a web service access key (on-premises).
 
-A second build from this same source, **Magic CRM API**, for customers who want nothing in Business
-Central calling out. It publishes read-only API pages under `/api/magicCrm/sync/v1.0/` that Magic
-CRM calls, exposing only the fields the sync needs. It contains no HTTP client, no job queue entry
-and no stored credential, and its only permission set reads. The two builds are never installed
-together.
+| Permission set | Build | For |
+| --- | --- | --- |
+| **Magic CRM Sync** | push | the user the job queue runs as: reads what the sync reads, inserts and modifies what it writes. Nothing is deleted |
+| **Magic CRM Admin** | push | whoever sets the sync up and presses **Connect** on **Magic CRM Setup**: the only set that changes the setup |
+| **Magic CRM API - Read** | pull | the user Magic CRM signs in as: reads what the pages serve, nothing else |
+| **Magic CRM Scope Edit** | both | whoever decides what Magic CRM reads (**Magic CRM Scope**) |
 
-Its contract (every entity, field, filter and how to read incrementally) is published with this
-repository's releases, so a partner can also build their own implementation of it.
+Neither extension can be debugged nor its source downloaded from a Business Central it is installed
+on (`resourceExposurePolicy`, checked by `scripts/policy.mjs`). The source is public; a running
+sync's memory, where the password and tokens are, is not.
 
 ## Building
 
 On macOS or Linux, with `curl`, `unzip` and Node.js:
 
 ```sh
-./compile.sh          # -> MagicCRMSync.app
+./compile.sh                   # -> MagicCRMSync.app and MagicCRMApi.app
+node --test scripts/*.test.mjs tests/*.test.mjs # the checks' own tests
 ```
 
-It fetches the AL compiler, the .NET runtime it needs and Microsoft's symbol packages for Business
-Central 26 from public sources, once, into `~/.cache/magic-crm-al`, then checks the policy of the
-`.app` it built. Inside a Business Central container, `compile.ps1` uses the container's own
+It checks the sources (`scripts/policy.mjs`, `scripts/contract.mjs`), fetches the AL compiler, the
+.NET runtime it needs and Microsoft's symbol packages for Business Central 26 from public sources,
+once, into `~/.cache/magic-crm-al`, compiles each build in `build/`, then checks the policy of each
+`.app`. Inside a Business Central container, `compile.ps1` compiles both with the container's own
 compiler and symbols.
-
-```sh
-node --test scripts/  # the policy check's tests
-```
 
 ## Requirements
 
@@ -64,8 +93,9 @@ Business Central 26 or later, online or on-premises.
 
 ## Releases
 
-Each release on GitHub carries the `.app` it was built from, tagged `sync-<version>` (and, once the
-API ships, `api-<version>` and `contract-<version>`). A published contract version never changes.
+A tag makes a release on GitHub: `sync-<version>` carries `MagicCRMSync.app`, `api-<version>`
+carries `MagicCRMApi.app`, `contract-<version>` carries the contract. Each tag must match the version
+in the source it names. A published contract version never changes.
 
 ## Reporting a vulnerability
 

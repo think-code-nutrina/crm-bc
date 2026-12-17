@@ -118,6 +118,16 @@ page 80130 "Magic CRM Setup"
                 end;
             }
         }
+        area(Navigation)
+        {
+            action(Scope)
+            {
+                Caption = 'What Magic CRM reads';
+                ToolTip = 'Choose which items and whose orders leave Business Central. Contacts are always only the people of customers.';
+                Image = EditFilter;
+                RunObject = page "Magic CRM Scope Setup";
+            }
+        }
         area(Promoted)
         {
             actionref(Connect_Promoted; Connect)
