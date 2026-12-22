@@ -1,4 +1,4 @@
-// salesOrders (entity 5): orders, of the salespeople Magic CRM Scope Setup allows, with their lines
+// salesOrders (entity 5): every order, with its lines
 // under salesOrderLines. status is the API v2.0 word (an open document is Draft), as push sends it.
 // Cursor: systemRowVersion of the header, bounded; a changed line is found through salesOrderLines.
 page 80138 "Magic CRM API Sales Orders"
@@ -85,7 +85,6 @@ page 80138 "Magic CRM API Sales Orders"
         Rec.FilterGroup(2);
         Rec.SetFilter(SystemRowVersion, Scope.BoundFilter());
         Rec.SetRange("Document Type", Rec."Document Type"::Order);
-        Scope.ApplyOrderScope(Rec);
         Rec.FilterGroup(0);
     end;
 

@@ -95,6 +95,7 @@ symbol Microsoft.Application.symbols "$BC_APPS" "Microsoft_Application_"
 # What each build may not contain, and the contract both must serve, before anything is compiled.
 node "$here/scripts/policy.mjs"
 node "$here/scripts/contract.mjs"
+node "$here/scripts/contract-md.mjs"
 
 # ---------- compile ----------
 build() { # <push|api> <the .app's name>

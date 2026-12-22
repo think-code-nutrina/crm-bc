@@ -242,7 +242,6 @@ codeunit 80115 "Magic CRM Readers"
         SalesHeader.ReadIsolation := IsolationLevel::ReadCommitted;
         SalesHeader.SetCurrentKey(SystemRowVersion);
         SalesHeader.SetRange("Document Type", SalesHeader."Document Type"::Order);
-        Scope.ApplyOrderScope(SalesHeader);
         SalesHeader.SetFilter(SystemRowVersion, '>%1&<%2', HeaderVersion, Safe);
         if SalesHeader.FindSet() then
             repeat
@@ -257,8 +256,6 @@ codeunit 80115 "Magic CRM Readers"
             SalesLine.SetCurrentKey(SystemRowVersion);
             SalesLine.SetRange("Document Type", SalesLine."Document Type"::Order);
             SalesLine.SetFilter(SystemRowVersion, '>%1&<%2', LineVersion, Safe);
-            // The header is looked up with the scope still on it: a line of an order out of scope
-            // finds nothing, and only moves the cursor.
             SalesHeader.SetRange(SystemRowVersion);
             if SalesLine.FindSet() then
                 repeat
@@ -470,8 +467,6 @@ codeunit 80115 "Magic CRM Readers"
     begin
         SalesHeader.SetLoadFields("No.");
         SalesHeader.SetRange("Document Type", DocumentType);
-        if DocumentType = DocumentType::Order then
-            Scope.ApplyOrderScope(SalesHeader);
         if SalesHeader.FindSet() then
             repeat
                 Ids.Add(Records.IdText(SalesHeader.SystemId));
