@@ -111,7 +111,6 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('blocked', Item.Blocked);
         Json.Add('inventory', Item.Inventory);
         Json.Add('unitPrice', Item."Unit Price");
-        Json.Add('unitCost', Item."Unit Cost");
         Json.Add('baseUnitOfMeasureCode', Item."Base Unit of Measure");
         Json.Add('lastModifiedDateTime', Stamp(Item.SystemModifiedAt));
     end;

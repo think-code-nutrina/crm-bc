@@ -218,10 +218,6 @@
           "type": "Edm.Decimal",
           "why": "stock"
         },
-        "unitCost": {
-          "type": "Edm.Decimal",
-          "why": "the purchase cost"
-        },
         "systemRowVersion": {
           "type": "Edm.Int64",
           "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
