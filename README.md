@@ -4,8 +4,6 @@ The Business Central extension that syncs a company with [Magic CRM](https://mag
 open source (MIT) so that a customer and their Business Central partner can read exactly what it
 reads, what it writes and where it sends it, and build on it.
 
-[Română](README.ro.md)
-
 ## Two extensions, one source
 
 Two builds come from this repository. A company installs one of them, never both (they share object
@@ -40,7 +38,9 @@ property of the binary, not a setting.
 [`contract/v1.json`](contract/v1.json) is every entity set, every field and why Magic CRM reads it,
 each entity's scope and cursor, and `syncInfo`. `scripts/contract.mjs` holds both builds to it: the
 API pages must serve exactly its fields, and the records Magic CRM Sync sends must hold exactly them
-too. A partner can build their own implementation of it.
+too. A partner can build their own implementation of it. [`docs/contract.md`](docs/contract.md) is
+the same as tables, generated from it (`node scripts/contract-md.mjs --write`); the build fails when
+the two differ.
 
 ### Magic CRM Sync (push)
 
