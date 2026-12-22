@@ -257,7 +257,7 @@
     "salesOrders": {
       "table": "Sales Header",
       "cursor": "systemRowVersion",
-      "scope": "orders, of the salespeople Magic CRM Scope Setup allows",
+      "scope": "every order",
       "why": "Previous orders on a company's page.",
       "record": "DocumentJson",
       "fields": {

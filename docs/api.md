@@ -4,7 +4,7 @@ For a Business Central administrator or partner. **Magic CRM API** is the extens
 Magic CRM read a company in Business Central without anything in Business Central calling out:
 Magic CRM calls Business Central, on a schedule, through read-only API pages this extension adds.
 
-[Română](api.ro.md) · [README](../README.md) · [the contract](../contract/v1.json)
+[README](../README.md) · [the contract](contract.md) ([JSON](../contract/v1.json))
 
 ## Contents
 
@@ -26,7 +26,7 @@ Magic CRM calls Business Central, on a schedule, through read-only API pages thi
   sales item ledger entries, open customer ledger entries, dimensions, customers' default
   dimensions, salespeople, the company's currency, and `syncInfo`, which says what this
   implementation serves. Each page holds only the fields Magic CRM uses; every one, and why it is
-  read, is in [`contract/v1.json`](../contract/v1.json).
+  read, is in [the contract](contract.md) ([`contract/v1.json`](../contract/v1.json)).
 - **Nothing else.** The extension contains no HTTP client, no job queue entry, no stored credential
   and no web service, and it writes nothing: every page is `Editable = false` and
   `DataAccessIntent = ReadOnly`. That is checked on every build, on the compiled `.app`
@@ -79,16 +79,15 @@ A newer version is published, synced, then moved to with `Start-NAVAppDataUpgrad
 
 ## 4. Choose what Magic CRM reads
 
-Search for **Magic CRM Scope**. Blank fields mean everything.
+Search for **Magic CRM Scope**. Blank means every item.
 
 | Field | What it does |
 | --- | --- |
 | **Items** | **Choose items** opens Business Central's own filter page: for example only some item categories, or no blocked items. Only the items it allows are served |
-| **Order salespeople** | a filter on the salesperson code, such as `ANA\|ION`. Only those salespeople's orders are served |
 
-Contacts are always only the people of customers: vendors' and prospects' people are never served.
+Orders are always all of them, whoever the salesperson. Contacts are always only the people of customers: vendors' and prospects' people are never served.
 
-Changing these needs the **Magic CRM Scope Edit** permission set. A change applies from the next
+Changing it needs the **Magic CRM Scope Edit** permission set. A change applies from the next
 read on; records already read stay in Magic CRM until a periodic check finds them gone.
 
 ## 5. Create the credentials
