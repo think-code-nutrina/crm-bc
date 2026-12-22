@@ -56,3 +56,14 @@ test('syncInfo is held to the contract too', () => {
 	x.pages.find((p) => p.entitySet === 'syncInfo').fields.push('canWrite');
 	assert.match(problems(x).join('\n'), /\(syncInfo\) has canWrite/);
 });
+
+test('docs/contract.md is what contract/v1.json says', async () => {
+	const { render, TARGET } = await import('./contract-md.mjs');
+	const { readFileSync } = await import('node:fs');
+	const { contract } = load();
+	assert.equal(readFileSync(TARGET, 'utf8'), render(contract));
+	// And a field changed in the JSON changes the page, so a stale page is caught.
+	const changed = structuredClone(contract);
+	changed.entities.customers.fields.email.why = 'something else';
+	assert.notEqual(render(changed), render(contract));
+});

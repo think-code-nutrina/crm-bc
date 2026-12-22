@@ -4,7 +4,7 @@ For a Business Central administrator or partner. **Magic CRM API** is the extens
 Magic CRM read a company in Business Central without anything in Business Central calling out:
 Magic CRM calls Business Central, on a schedule, through read-only API pages this extension adds.
 
-[Română](api.ro.md) · [README](../README.md) · [the contract](../contract/v1.json)
+[README](../README.md) · [the contract](contract.md) ([JSON](../contract/v1.json))
 
 ## Contents
 
@@ -26,7 +26,7 @@ Magic CRM calls Business Central, on a schedule, through read-only API pages thi
   sales item ledger entries, open customer ledger entries, dimensions, customers' default
   dimensions, salespeople, the company's currency, and `syncInfo`, which says what this
   implementation serves. Each page holds only the fields Magic CRM uses; every one, and why it is
-  read, is in [`contract/v1.json`](../contract/v1.json).
+  read, is in [the contract](contract.md) ([`contract/v1.json`](../contract/v1.json)).
 - **Nothing else.** The extension contains no HTTP client, no job queue entry, no stored credential
   and no web service, and it writes nothing: every page is `Editable = false` and
   `DataAccessIntent = ReadOnly`. That is checked on every build, on the compiled `.app`
