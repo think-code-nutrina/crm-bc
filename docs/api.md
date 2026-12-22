@@ -137,14 +137,10 @@ the environment it was made in: one made in a sandbox does nothing for productio
 
 | Set | *Company* | Why |
 | --- | --- | --- |
-| **Magic CRM API - Read** | the one Magic CRM connects to, or blank for every company | the API's pages and the tables they read. Always needed, whatever else is given: Microsoft's sets do not cover this extension's own table, so items, stock movements and orders would be refused |
-| `LOGIN` | blank | what Business Central itself reads when it opens a company |
+| **Magic CRM API - Read** | the one Magic CRM connects to, or blank for every company | the API's pages, the tables they read, and the company itself, which Business Central reads as it opens one. The only set needed. Microsoft's sets do not cover this extension's own table, so without it items, stock movements and orders would be refused |
 
-**Known limitation of version 1.0.0.0.** With **Magic CRM API - Read** alone, the application signs in
-and lists the companies, but every page fails with *TableData 2000000006 Company Read* (seen on
-Business Central online 29.1). `LOGIN`, Microsoft's *Login access*, contains that permission; whether
-it is all that is missing is still being tested. It also gives some write access to Business
-Central's own system tables.
+It reads, and nothing else. Microsoft's `LOGIN` is not needed: it also gives write access to some of
+Business Central's own tables.
 
 **On a test environment with demo data only**, `D365 BASIC` and `D365 BUS FULL ACCESS` beside **Magic
 CRM API - Read** are a quick way to rule permissions out. Do not do this in production: the API's
@@ -259,7 +255,7 @@ Magic CRM stores it encrypted and never shows it again, in the app or anywhere e
 | `AADSTS7000215` / invalid client secret | the *Secret ID* was copied instead of the *Value*, or the secret expired |
 | `AADSTS700016` / application not found | the client id is from another tenant, or the tenant id is wrong |
 | `401`, `Authentication_InvalidCredentials`, *The server has rejected the client credentials* | the environment exists, but does not accept the application: no card on **Microsoft Entra Applications** in this environment, a card with another Client ID, or one still **Disabled**; or a token without `roles`, or expired ([check it](#6-check-it-yourself)) |
-| `400`, *While opening company ... TableData 2000000006 Company Read* | the sign-in works, but `LOGIN` is missing ([Permission sets](#permission-sets)) |
+| `400`, *While opening company ... TableData 2000000006 Company Read* | the sign-in works, but **Magic CRM API - Read** is missing, or given for another company ([Permission sets](#permission-sets)) |
 | `403`, or *the current permissions prevented the action* naming another table | **Magic CRM API - Read** is missing, or given for another company |
 | `404`, `NoEnvironment`, *Environment does not exist* | the environment's name in the base address is wrong |
 | `404` on `/api/magicCrm/sync/v1.0/...` | the extension is not installed in that environment |
