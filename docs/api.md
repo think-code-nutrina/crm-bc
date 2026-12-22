@@ -79,16 +79,15 @@ A newer version is published, synced, then moved to with `Start-NAVAppDataUpgrad
 
 ## 4. Choose what Magic CRM reads
 
-Search for **Magic CRM Scope**. Blank fields mean everything.
+Search for **Magic CRM Scope**. Blank means every item.
 
 | Field | What it does |
 | --- | --- |
 | **Items** | **Choose items** opens Business Central's own filter page: for example only some item categories, or no blocked items. Only the items it allows are served |
-| **Order salespeople** | a filter on the salesperson code, such as `ANA\|ION`. Only those salespeople's orders are served |
 
-Contacts are always only the people of customers: vendors' and prospects' people are never served.
+Orders are always all of them, whoever the salesperson. Contacts are always only the people of customers: vendors' and prospects' people are never served.
 
-Changing these needs the **Magic CRM Scope Edit** permission set. A change applies from the next
+Changing it needs the **Magic CRM Scope Edit** permission set. A change applies from the next
 read on; records already read stay in Magic CRM until a periodic check finds them gone.
 
 ## 5. Create the credentials

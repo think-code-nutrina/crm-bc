@@ -28,9 +28,8 @@ deci este o proprietate a fișierului compilat, nu o setare.
 
 - **Magic CRM Scope** decide ce iese din Business Central: contactele sunt doar persoanele clienților
   (persoanele furnizorilor și ale prospecților rămân); articolele sunt cele permise de **Magic CRM
-  Scope** (pagina de configurare), ca un filtru făcut cu pagina de filtre a Business Central;
-  comenzile sunt cele ale agenților de vânzări pe care îi numește, dacă numește vreunul. Gol înseamnă
-  tot.
+  Scope** (pagina de configurare), ca un filtru făcut cu pagina de filtre a Business Central, iar gol
+  înseamnă toate articolele; comenzile sunt toate, indiferent de agentul de vânzări.
 - Fiecare citire incrementală se oprește sub `Database.MinimumActiveRowVersion()`, cu citire
   confirmată (read committed), deci cursorul nu trece niciodată de un rând a cărui tranzacție este
   încă deschisă.

@@ -6,7 +6,8 @@
 //   - contacts: only the people of customers - a contact whose company contact is a customer's
 //     (Contact Business Relation). Vendors' and prospects' people stay in Business Central.
 //   - items: only those Magic CRM Scope Setup's item filter allows (a partner's "no raw materials").
-//   - orders: only those of the salespeople Magic CRM Scope Setup allows, when it names any.
+//   - orders: every one, whoever the salesperson. Rejected: a filter on the salesperson in Magic CRM
+//     Scope Setup, which left Magic CRM with part of a customer's orders.
 // The ledgers are scoped by their pages and readers themselves (sales entries, open entries).
 //
 // The bound (D4): SystemRowVersion is given when a row is written, not when its transaction
@@ -82,17 +83,6 @@ codeunit 80117 "Magic CRM Scope"
         exit(InScope);
     end;
 
-    // ---------- orders: the salespeople Magic CRM Scope Setup allows ----------
-
-    // Applied to Sales Header as a filter (in the caller's filter group), so Business Central selects
-    // the orders itself rather than this codeunit skipping them one by one.
-    procedure ApplyOrderScope(var SalesHeader: Record "Sales Header")
-    begin
-        LoadSetup();
-        if SalespersonFilter <> '' then
-            SalesHeader.SetFilter("Salesperson Code", SalespersonFilter);
-    end;
-
     // ---------- stepping over what is out of scope ----------
 
     // The direction a page's OnFindRecord steps in when the record it found is out of scope: '-',
@@ -119,14 +109,12 @@ codeunit 80117 "Magic CRM Scope"
         if not ScopeSetup.Get() then
             exit;
         ItemView := ScopeSetup."Item Filter";
-        SalespersonFilter := ScopeSetup."Order Salespeople";
     end;
 
     var
         CompanyIsCustomer: Dictionary of [Code[20], Boolean];
         ItemIsInScope: Dictionary of [Code[20], Boolean];
         ItemView: Text;
-        SalespersonFilter: Text;
         SetupLoaded: Boolean;
         BelowTok: Label '<%1', Locked = true;
 }
