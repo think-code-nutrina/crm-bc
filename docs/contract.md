@@ -128,7 +128,6 @@ A quote sent to Business Central must name items it sells; the price list and th
 | `unitPrice` | Decimal | the list price a quote starts from |
 | `blocked` | Boolean | refused on a quote |
 | `inventory` | Decimal | stock |
-| `unitCost` | Decimal | the purchase cost |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 | `lastModifiedDateTime` | DateTimeOffset | how fresh the record is |
 
