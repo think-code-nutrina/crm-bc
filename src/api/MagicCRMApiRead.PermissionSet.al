@@ -11,6 +11,11 @@ permissionset 80122 "Magic CRM API - Read"
         table "Magic CRM Scope Setup" = X,
         codeunit "Magic CRM Scope" = X,
         codeunit "Magic CRM Records" = X,
+        // What Business Central reads as it opens a company, before any page runs: without it every
+        // page fails with "TableData 2000000006 Company Read". Rejected: asking for Microsoft's LOGIN
+        // beside this set, which holds that and the whole System Application - Basic, some of it
+        // write access to Business Central's own tables.
+        tabledata Company = R,
         tabledata Customer = R,
         tabledata Contact = R,
         tabledata "Contact Business Relation" = R,
@@ -27,6 +32,28 @@ permissionset 80122 "Magic CRM API - Read"
         tabledata "Salesperson/Purchaser" = R,
         tabledata "Company Information" = R,
         tabledata "General Ledger Setup" = R,
+        // Execute on the tables themselves, not only read on their rows: a page over a table it may not
+        // run fails with "Table 18 Customer Execute" before reading a row (seen on Business Central
+        // online with this set alone, 2026-12-22).
+        table Customer = X,
+        table Contact = X,
+        table "Contact Business Relation" = X,
+        table Item = X,
+        table "Item Ledger Entry" = X,
+        table "Value Entry" = X,
+        table "Sales Header" = X,
+        table "Sales Line" = X,
+        table "Cust. Ledger Entry" = X,
+        table "Detailed Cust. Ledg. Entry" = X,
+        table Dimension = X,
+        table "Dimension Value" = X,
+        table "Default Dimension" = X,
+        table "Salesperson/Purchaser" = X,
+        table "Company Information" = X,
+        table "General Ledger Setup" = X,
+        // Business Central's own code a table runs as its rows are read: a Sales Line works out its
+        // captions through this codeunit, and orders and their lines failed without it.
+        codeunit "Sales Line CaptionClass Mgmt" = X,
         page "Magic CRM API Customers" = X,
         page "Magic CRM API Contact Links" = X,
         page "Magic CRM API Contacts" = X,
