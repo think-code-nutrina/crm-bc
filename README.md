@@ -28,8 +28,8 @@ property of the binary, not a setting.
 
 - **Magic CRM Scope** decides what leaves Business Central: contacts are only the people of customers
   (vendors' and prospects' people stay); items are those **Magic CRM Scope** (the setup page) allows,
-  as a filter built with Business Central's own filter page; orders are those of the salespeople it
-  names, when it names any. Blank is everything.
+  as a filter built with Business Central's own filter page, and blank is every item; orders are all
+  of them, whoever the salesperson.
 - Every incremental read stops below `Database.MinimumActiveRowVersion()`, read committed, so its
   cursor never passes a row whose transaction is still open.
 - **Magic CRM Records** writes a record in the JSON Business Central's API v2.0 uses, holding only the

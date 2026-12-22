@@ -80,17 +80,17 @@ O versiune nouă se publică, se sincronizează, apoi se trece la ea cu `Start-N
 
 ## 4. Ce citește Magic CRM
 
-Căutați **Magic CRM Scope**. Un câmp gol înseamnă tot.
+Căutați **Magic CRM Scope**. Gol înseamnă toate articolele.
 
 | Câmp | Ce face |
 | --- | --- |
 | **Items** | **Choose items** deschide pagina de filtre a Business Central: de exemplu doar unele categorii de articole, sau fără articolele blocate. Se servesc doar articolele permise |
-| **Order salespeople** | un filtru pe codul agentului de vânzări, de exemplu `ANA\|ION`. Se servesc doar comenzile acestor agenți |
 
-Contactele sunt întotdeauna doar persoanele clienților: persoanele furnizorilor și ale prospecților
+Comenzile se servesc întotdeauna toate, indiferent de agentul de vânzări. Contactele sunt
+întotdeauna doar persoanele clienților: persoanele furnizorilor și ale prospecților
 nu se servesc niciodată.
 
-Modificarea acestor câmpuri cere setul de permisiuni **Magic CRM Scope Edit**. O modificare se aplică
+Modificarea acestui câmp cere setul de permisiuni **Magic CRM Scope Edit**. O modificare se aplică
 de la următoarea citire; înregistrările deja citite rămân în Magic CRM până când o verificare
 periodică le găsește dispărute.
 

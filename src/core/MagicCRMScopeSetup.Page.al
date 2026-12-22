@@ -22,10 +22,6 @@ page 80129 "Magic CRM Scope Setup"
                     Editable = false;
                     ToolTip = 'Which items Magic CRM reads, and whose stock it sees. Set it with Choose items. Blank: every item. Contacts are always only the people of customers.';
                 }
-                field("Order Salespeople"; Rec."Order Salespeople")
-                {
-                    ToolTip = 'Whose orders Magic CRM reads, as a filter on the salesperson code, e.g. PS01|PS02. Blank: every order.';
-                }
             }
         }
     }
