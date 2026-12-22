@@ -11,6 +11,11 @@ permissionset 80122 "Magic CRM API - Read"
         table "Magic CRM Scope Setup" = X,
         codeunit "Magic CRM Scope" = X,
         codeunit "Magic CRM Records" = X,
+        // What Business Central reads as it opens a company, before any page runs: without it every
+        // page fails with "TableData 2000000006 Company Read". Rejected: asking for Microsoft's LOGIN
+        // beside this set, which holds that and the whole System Application - Basic, some of it
+        // write access to Business Central's own tables.
+        tabledata Company = R,
         tabledata Customer = R,
         tabledata Contact = R,
         tabledata "Contact Business Relation" = R,
