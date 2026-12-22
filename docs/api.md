@@ -47,8 +47,8 @@ Magic CRM calls Business Central, on a schedule, through read-only API pages thi
 
 ## 3. Install the extension
 
-The file is `MagicCRMApi.app`, from this repository's releases (tag `api-<version>`) or built with
-`./compile.sh`.
+The file is `MagicCRMApi.app`: unzipped from `MagicCRMApi-<version>.zip` in this repository's releases
+(tag `api-<version>`), or built with `./compile.sh`.
 
 ### Online
 

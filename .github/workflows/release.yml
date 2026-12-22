@@ -1,9 +1,11 @@
 # A tag publishes a GitHub release:
-#   sync-<version>      MagicCRMSync.app, the version in push/app.json
-#   api-<version>       MagicCRMApi.app, the version in api/app.json
+#   sync-<version>      MagicCRMSync-<version>.zip (MagicCRMSync.app), the version in push/app.json
+#   api-<version>       MagicCRMApi-<version>.zip (MagicCRMApi.app), the version in api/app.json
 #   contract-<version>  contract/v<major>.json, whose contractVersion it must be
 # The tag must equal what it names, so a release always says what it contains. A published contract
 # version never changes: an additive change is a new minor version, a breaking one a new major.
+# An .app goes out zipped: GitHub refuses a release asset named .app ("name has a file extension that
+# is not allowed"), which failed api-1.0.1.0's first run.
 name: Release
 
 on:
@@ -26,16 +28,17 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME}"
           case "$tag" in
-            sync-*) version="$(node -p "require('./push/app.json').version")"; asset=MagicCRMSync.app; title="Magic CRM Sync ${tag#sync-}"; want="sync-${version}" ;;
-            api-*) version="$(node -p "require('./api/app.json').version")"; asset=MagicCRMApi.app; title="Magic CRM API ${tag#api-}"; want="api-${version}" ;;
+            sync-*) version="$(node -p "require('./push/app.json').version")"; app=MagicCRMSync.app; asset="MagicCRMSync-${version}.zip"; title="Magic CRM Sync ${tag#sync-}"; want="sync-${version}" ;;
+            api-*) version="$(node -p "require('./api/app.json').version")"; app=MagicCRMApi.app; asset="MagicCRMApi-${version}.zip"; title="Magic CRM API ${tag#api-}"; want="api-${version}" ;;
             contract-*) major="${tag#contract-}"; major="${major%%.*}"; asset="contract/v${major}.json"; version="$(node -p "require('./${asset}').contractVersion")"; title="Contract ${tag#contract-}"; want="contract-${version}" ;;
           esac
           test "$tag" = "$want" || { echo "tag $tag, but the source says $want"; exit 1; }
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "app=${app:-}" >> "$GITHUB_OUTPUT"
           echo "title=$title" >> "$GITHUB_OUTPUT"
       - name: Compile
         if: ${{ !startsWith(github.ref_name, 'contract-') }}
-        run: ./compile.sh
+        run: ./compile.sh && zip "${{ steps.what.outputs.asset }}" "${{ steps.what.outputs.app }}"
       - name: Check the contract
         if: ${{ startsWith(github.ref_name, 'contract-') }}
         run: node scripts/contract.mjs

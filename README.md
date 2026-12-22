@@ -94,7 +94,8 @@ Business Central 26 or later, online or on-premises.
 ## Releases
 
 A tag makes a release on GitHub: `sync-<version>` carries `MagicCRMSync.app`, `api-<version>`
-carries `MagicCRMApi.app`, `contract-<version>` carries the contract. Each tag must match the version
+carries `MagicCRMApi.app`, each zipped (GitHub refuses an `.app` as a release file), and
+`contract-<version>` carries the contract. Each tag must match the version
 in the source it names. A published contract version never changes.
 
 ## Reporting a vulnerability
