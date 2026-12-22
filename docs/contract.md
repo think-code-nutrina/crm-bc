@@ -17,7 +17,6 @@ pages and not sent by the Magic CRM Sync extension.
 | [`customers`](#customers) | Customer | every customer | systemRowVersion |
 | [`contacts`](#contacts) | Contact | the people of customers, and their companies' contacts | systemRowVersion |
 | [`items`](#items) | Item | the items Magic CRM Scope Setup's item filter allows | systemRowVersion |
-| [`itemStockMovements`](#itemstockmovements) | Item Ledger Entry | every entry type, of items in scope | entryNumber |
 | [`salesOrders`](#salesorders) | Sales Header | every order | systemRowVersion |
 | [`salesOrderLines`](#salesorderlines) | Sales Line | lines of orders | systemRowVersion |
 | [`salesQuotes`](#salesquotes) | Sales Header | every quote | none: swept |
@@ -44,7 +43,7 @@ pages and not sent by the Magic CRM Sync extension.
 | --- | --- |
 | `customer` | systemRowVersion of customers |
 | `contact` | systemRowVersion of contacts |
-| `item` | rv:\<items' systemRowVersion\>;ile:\<itemStockMovements' entryNumber\>. After the items whose row changed, the items whose stock moved past ile are read again, each once. A first read starts ile at the newest movement |
+| `item` | rv:\<items' systemRowVersion\>. A cursor that also carries ;ile:\<n\>, from before items lost their stock, is read by its rv part |
 | `order` | h:\<salesOrders' systemRowVersion\>;l:\<salesOrderLines' systemRowVersion\>. After the orders whose header changed, the orders of the lines past l. A first read starts l at the newest line |
 | `ledger` | entryNumber of itemLedgerEntries; the window read adds postingDate ge \<date\> |
 | `customer_entry` | entryNumber of openCustomerEntries, from the start every pass |
@@ -127,23 +126,8 @@ A quote sent to Business Central must name items it sells; the price list and th
 | `baseUnitOfMeasureCode` | String | a quote line's unit |
 | `unitPrice` | Decimal | the list price a quote starts from |
 | `blocked` | Boolean | refused on a quote |
-| `inventory` | Decimal | stock |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 | `lastModifiedDateTime` | DateTimeOffset | how fresh the record is |
-
-## itemStockMovements
-
-inventory is a FlowField: a posting moves it without a new version of the item. This finds the items whose stock moved.
-
-- **Table**: Item Ledger Entry
-- **Served**: every entry type, of items in scope
-- **Cursor**: entryNumber
-
-| Field | Type | Why Magic CRM reads it |
-| --- | --- | --- |
-| `id` | Guid | the OData key Business Central requires of an API page; Magic CRM does not read it here *(API only)* |
-| `entryNumber` | Int32 | the cursor |
-| `itemNumber` | String | the item whose stock moved |
 
 ## salesOrders
 

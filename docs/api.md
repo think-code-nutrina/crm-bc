@@ -22,7 +22,7 @@ Magic CRM calls Business Central, on a schedule, through read-only API pages thi
 
 - **Read-only API pages**, one per entity, at
   `<base>/api/magicCrm/sync/v1.0/companies(<id>)/<entity>`: customers (with their contacts),
-  contacts, items, stock movements, sales orders and their lines, sales quotes (ids and numbers),
+  contacts, items, sales orders and their lines, sales quotes (ids and numbers),
   sales item ledger entries, open customer ledger entries, dimensions, customers' default
   dimensions, salespeople, the company's currency, and `syncInfo`, which says what this
   implementation serves. Each page holds only the fields Magic CRM uses; every one, and why it is
@@ -137,7 +137,7 @@ the environment it was made in: one made in a sandbox does nothing for productio
 
 | Set | *Company* | Why |
 | --- | --- | --- |
-| **Magic CRM API - Read** | the one Magic CRM connects to, or blank for every company | the API's pages, the tables they read, and the company itself, which Business Central reads as it opens one. The only set needed. Microsoft's sets do not cover this extension's own table, so without it items, stock movements and orders would be refused |
+| **Magic CRM API - Read** | the one Magic CRM connects to, or blank for every company | the API's pages, the tables they read, and the company itself, which Business Central reads as it opens one. The only set needed. Microsoft's sets do not cover this extension's own table, so without it items and orders would be refused |
 
 It reads, and nothing else. Microsoft's `LOGIN` is not needed: it also gives write access to some of
 Business Central's own tables.

@@ -1,6 +1,5 @@
-// items (entity 3): those Magic CRM Scope Setup's item filter allows. inventory is a FlowField: a
-// posting moves it without a new version, which itemStockMovements finds. Cursor: systemRowVersion,
-// bounded.
+// items (entity 3): those Magic CRM Scope Setup's item filter allows. Cursor: systemRowVersion,
+// bounded. No stock: nothing showed it, and keeping it current meant following every ledger movement.
 page 80136 "Magic CRM API Items"
 {
     PageType = API;
@@ -43,9 +42,6 @@ page 80136 "Magic CRM API Items"
                 {
                 }
                 field(blocked; Rec.Blocked)
-                {
-                }
-                field(inventory; Rec.Inventory)
                 {
                 }
                 field(systemRowVersion; Rec.SystemRowVersion)

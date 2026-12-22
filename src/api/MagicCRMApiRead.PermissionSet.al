@@ -58,7 +58,6 @@ permissionset 80122 "Magic CRM API - Read"
         page "Magic CRM API Contact Links" = X,
         page "Magic CRM API Contacts" = X,
         page "Magic CRM API Items" = X,
-        page "Magic CRM API Stock Movements" = X,
         page "Magic CRM API Sales Orders" = X,
         page "Magic CRM API Order Lines" = X,
         page "Magic CRM API Sales Quotes" = X,
