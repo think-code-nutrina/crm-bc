@@ -32,8 +32,8 @@ Magic CRM calls Business Central, on a schedule, through read-only API pages thi
   `DataAccessIntent = ReadOnly`. That is checked on every build, on the compiled `.app`
   (`scripts/policy.mjs`), not only promised here.
 - **Who can read it** is decided in Business Central, by the permission set the caller holds:
-  **Magic CRM API - Read**, which reads the tables those pages show. Version 1.0.0.0 of
-  it is [not enough on its own](#permission-sets).
+  **Magic CRM API - Read**, which reads the tables those pages show, and nothing else
+  ([Permission sets](#permission-sets)).
 
 ## 2. Before you start
 
@@ -67,8 +67,8 @@ On the Business Central server, in the Business Central Administration Shell, as
 
 ```powershell
 Publish-NAVApp -ServerInstance BC -Path .\MagicCRMApi.app -SkipVerification
-Sync-NAVApp    -ServerInstance BC -Name "Magic CRM API" -Version 1.0.0.0
-Install-NAVApp -ServerInstance BC -Name "Magic CRM API" -Version 1.0.0.0
+Sync-NAVApp    -ServerInstance BC -Name "Magic CRM API" -Version 1.0.1.0
+Install-NAVApp -ServerInstance BC -Name "Magic CRM API" -Version 1.0.1.0
 ```
 
 `-SkipVerification` because the `.app` is not code-signed. The instance that serves the API must
