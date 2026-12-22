@@ -71,5 +71,5 @@ page 80148 "Magic CRM API Sync Info"
     var
         Scope: Codeunit "Magic CRM Scope";
         ContractVersionTok: Label '1.0', Locked = true;
-        EntitiesTok: Label 'customers,contacts,items,itemStockMovements,salesOrders,salesOrderLines,salesQuotes,itemLedgerEntries,openCustomerEntries,dimensions,customerDimensions,salespeople,companyInformation', Locked = true;
+        EntitiesTok: Label 'customers,contacts,items,salesOrders,salesOrderLines,salesQuotes,itemLedgerEntries,openCustomerEntries,dimensions,customerDimensions,salespeople,companyInformation', Locked = true;
 }

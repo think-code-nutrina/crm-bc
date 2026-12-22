@@ -62,7 +62,7 @@ codeunit 80117 "Magic CRM Scope"
         exit(ItemNumberInScope(Item."No."));
     end;
 
-    // By number, for a stock movement: one lookup per item, remembered.
+    // By number: one lookup per item, remembered.
     procedure ItemNumberInScope(ItemNo: Code[20]): Boolean
     var
         Allowed: Record Item;

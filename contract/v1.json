@@ -16,7 +16,7 @@
   "cursors": {
     "customer": "systemRowVersion of customers",
     "contact": "systemRowVersion of contacts",
-    "item": "rv:<items' systemRowVersion>;ile:<itemStockMovements' entryNumber>. After the items whose row changed, the items whose stock moved past ile are read again, each once. A first read starts ile at the newest movement",
+    "item": "rv:<items' systemRowVersion>. A cursor that also carries ;ile:<n>, from before items lost their stock, is read by its rv part",
     "order": "h:<salesOrders' systemRowVersion>;l:<salesOrderLines' systemRowVersion>. After the orders whose header changed, the orders of the lines past l. A first read starts l at the newest line",
     "ledger": "entryNumber of itemLedgerEntries; the window read adds postingDate ge <date>",
     "customer_entry": "entryNumber of openCustomerEntries, from the start every pass"
@@ -214,10 +214,6 @@
           "type": "Edm.Boolean",
           "why": "refused on a quote"
         },
-        "inventory": {
-          "type": "Edm.Decimal",
-          "why": "stock"
-        },
         "systemRowVersion": {
           "type": "Edm.Int64",
           "why": "the cursor; also the etag Magic CRM keeps, as W/\"<systemRowVersion>\"",
@@ -226,27 +222,6 @@
         "lastModifiedDateTime": {
           "type": "Edm.DateTimeOffset",
           "why": "how fresh the record is"
-        }
-      }
-    },
-    "itemStockMovements": {
-      "table": "Item Ledger Entry",
-      "cursor": "entryNumber",
-      "scope": "every entry type, of items in scope",
-      "why": "inventory is a FlowField: a posting moves it without a new version of the item. This finds the items whose stock moved.",
-      "fields": {
-        "id": {
-          "type": "Edm.Guid",
-          "why": "the OData key Business Central requires of an API page; Magic CRM does not read it here",
-          "push": false
-        },
-        "entryNumber": {
-          "type": "Edm.Int32",
-          "why": "the cursor"
-        },
-        "itemNumber": {
-          "type": "Edm.String",
-          "why": "the item whose stock moved"
         }
       }
     },

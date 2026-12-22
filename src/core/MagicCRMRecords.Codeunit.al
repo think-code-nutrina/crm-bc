@@ -99,17 +99,14 @@ codeunit 80113 "Magic CRM Records"
         Json.Add('lastModifiedDateTime', Stamp(Contact.SystemModifiedAt));
     end;
 
-    // Inventory is a sum over the ledger: computed for a read and a write's answer, which both want it.
     procedure ItemJson(Item: Record Item) Json: JsonObject
     begin
-        Item.CalcFields(Inventory);
         Json.Add('@odata.etag', ETag(Item.SystemRowVersion));
         Json.Add('id', IdText(Item.SystemId));
         Json.Add('number', Item."No.");
         Json.Add('displayName', Item.Description);
         Json.Add('itemCategoryCode', Item."Item Category Code");
         Json.Add('blocked', Item.Blocked);
-        Json.Add('inventory', Item.Inventory);
         Json.Add('unitPrice', Item."Unit Price");
         Json.Add('baseUnitOfMeasureCode', Item."Base Unit of Measure");
         Json.Add('lastModifiedDateTime', Stamp(Item.SystemModifiedAt));

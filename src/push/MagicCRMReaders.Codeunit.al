@@ -153,33 +153,21 @@ codeunit 80115 "Magic CRM Readers"
         exit(Cursor);
     end;
 
-    // ---------- items: the item's version, and its stock ----------
+    // ---------- items: the item's version ----------
 
-    // "rv:<Item SystemRowVersion>;ile:<Item Ledger Entry No.>". Inventory is a FlowField: a ledger
-    // entry moves an item's stock without touching the Item row, so the row's version alone never
-    // sees it (D5). After the items that changed, the items of the ledger entries past `ile` are sent
-    // again. A first read reads every item anyway, so it starts `ile` at the ledger's end instead of
-    // walking the whole history. Rejected: reading every item's inventory on every run.
+    // "rv:<Item SystemRowVersion>". The rv: form is kept so a cursor stored as "rv:<n>;ile:<n>", from
+    // when items carried their stock and the ledger's movements were followed for it, still reads on;
+    // the ile part is ignored. Stock left the contract before its first release (CRM-683): nothing
+    // showed it, and following it meant reading every ledger movement.
     local procedure ReadItems(Cursor: Text; PageSize: Integer; var List: JsonArray): Text
     var
         Item: Record Item;
-        Entry: Record "Item Ledger Entry";
-        Seen: Dictionary of [Code[20], Boolean];
         RowVersion: BigInteger;
         Safe: BigInteger;
-        EntryNo: Integer;
         Taken: Integer;
     begin
         Safe := Scope.SafeRowVersion();
         RowVersion := BigOf(Part(Cursor, 'rv'));
-        Entry.ReadIsolation := IsolationLevel::ReadCommitted;
-        Entry.SetFilter(SystemRowVersion, '<%1', Safe);
-        if Part(Cursor, 'ile') <> '' then
-            EntryNo := IntegerOfText(Part(Cursor, 'ile'))
-        else
-            if Entry.FindLast() then
-                EntryNo := Entry."Entry No.";
-
         Item.ReadIsolation := IsolationLevel::ReadCommitted;
         Item.SetCurrentKey(SystemRowVersion);
         Item.SetFilter(SystemRowVersion, '>%1&<%2', RowVersion, Safe);
@@ -187,27 +175,11 @@ codeunit 80115 "Magic CRM Readers"
             repeat
                 if Scope.ItemInScope(Item) then begin
                     List.Add(Records.ItemJson(Item));
-                    Seen.Add(Item."No.", true);
                     Taken += 1;
                 end;
                 RowVersion := Item.SystemRowVersion;
             until (Item.Next() = 0) or (Taken >= PageSize);
-
-        if Taken < PageSize then begin
-            Entry.SetFilter("Entry No.", '>%1', EntryNo);
-            if Entry.FindSet() then
-                repeat
-                    if not Seen.ContainsKey(Entry."Item No.") then begin
-                        Seen.Add(Entry."Item No.", true);
-                        if Scope.ItemNumberInScope(Entry."Item No.") and Item.Get(Entry."Item No.") then begin
-                            List.Add(Records.ItemJson(Item));
-                            Taken += 1;
-                        end;
-                    end;
-                    EntryNo := Entry."Entry No.";
-                until (Entry.Next() = 0) or (Taken >= PageSize);
-        end;
-        exit(StrSubstNo(ItemCursorTok, BigText(RowVersion), Format(EntryNo, 0, 9)));
+        exit(StrSubstNo(ItemCursorTok, BigText(RowVersion)));
     end;
 
     // ---------- orders: the header's version, and its lines' ----------
@@ -516,7 +488,7 @@ codeunit 80115 "Magic CRM Readers"
         Result: JsonObject;
         Entity: Text;
         Sweeping: Boolean;
-        ItemCursorTok: Label 'rv:%1;ile:%2', Locked = true;
+        ItemCursorTok: Label 'rv:%1', Locked = true;
         OrderCursorTok: Label 'h:%1;l:%2', Locked = true;
         UnknownEntityErr: Label 'The extension does not read %1.', Comment = '%1 is the entity Magic CRM asked for.';
         BadDateErr: Label '%1 is not a date (YYYY-MM-DD).', Comment = '%1 is the text Magic CRM sent.';
