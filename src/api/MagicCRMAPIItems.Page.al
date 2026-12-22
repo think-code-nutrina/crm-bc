@@ -48,9 +48,6 @@ page 80136 "Magic CRM API Items"
                 field(inventory; Rec.Inventory)
                 {
                 }
-                field(unitCost; Rec."Unit Cost")
-                {
-                }
                 field(systemRowVersion; Rec.SystemRowVersion)
                 {
                 }
