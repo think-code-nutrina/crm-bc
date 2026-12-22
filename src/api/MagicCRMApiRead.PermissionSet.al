@@ -51,6 +51,9 @@ permissionset 80122 "Magic CRM API - Read"
         table "Salesperson/Purchaser" = X,
         table "Company Information" = X,
         table "General Ledger Setup" = X,
+        // Business Central's own code a table runs as its rows are read: a Sales Line works out its
+        // captions through this codeunit, and orders and their lines failed without it.
+        codeunit "Sales Line CaptionClass Mgmt" = X,
         page "Magic CRM API Customers" = X,
         page "Magic CRM API Contact Links" = X,
         page "Magic CRM API Contacts" = X,
