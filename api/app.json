@@ -2,7 +2,7 @@
   "id": "dfb88412-27b5-4b68-bc2e-63377fcc31ac",
   "name": "Magic CRM API",
   "publisher": "Nutrina",
-  "version": "1.0.0.0",
+  "version": "1.0.1.0",
   "brief": "Publishes a read-only API Magic CRM calls. Calls out never.",
   "description": "Read-only API pages under /api/magicCrm/sync/v1.0, holding only the fields Magic CRM reads, for Magic CRM to call. The extension makes no outbound call, runs no job, and stores no credential.",
   "privacyStatement": "https://magic-crm.ro/privacy",
