@@ -1,0 +1,1494 @@
+{
+	"$Version": "4.0",
+	"$EntityContainer": "Microsoft.NAV.NAV",
+	"Microsoft.NAV": {
+		"entityMetadata": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"entityName"
+			],
+			"entityName": {},
+			"entitySetName": {
+				"$Nullable": true
+			},
+			"entityCaptions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataLabel",
+				"$Nullable": true
+			},
+			"entitySetCaptions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataLabel",
+				"$Nullable": true
+			},
+			"properties": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataField",
+				"$Nullable": true
+			},
+			"actions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataAction",
+				"$Nullable": true
+			},
+			"enumMembers": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataEnumMember",
+				"$Nullable": true
+			}
+		},
+		"entityMetadataLabel": {
+			"$Kind": "ComplexType",
+			"languageCode": {
+				"$Type": "Edm.Int32"
+			},
+			"caption": {}
+		},
+		"entityMetadataField": {
+			"$Kind": "ComplexType",
+			"name": {},
+			"captions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataLabel",
+				"$Nullable": true
+			}
+		},
+		"entityMetadataAction": {
+			"$Kind": "ComplexType",
+			"name": {},
+			"captions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataLabel",
+				"$Nullable": true
+			}
+		},
+		"entityMetadataEnumMember": {
+			"$Kind": "ComplexType",
+			"name": {},
+			"value": {
+				"$Type": "Edm.Int32"
+			},
+			"captions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadataLabel",
+				"$Nullable": true
+			}
+		},
+		"customerBlocked": {
+			"$Kind": "EnumType",
+			"_x0020_": 0,
+			"Ship": 1,
+			"Invoice": 2,
+			"All": 3
+		},
+		"contactType": {
+			"$Kind": "EnumType",
+			"Company": 0,
+			"Person": 1
+		},
+		"itemLedgerDocumentType": {
+			"$Kind": "EnumType",
+			"_x0020_": 0,
+			"Sales_x0020_Shipment": 1,
+			"Sales_x0020_Invoice": 2,
+			"Sales_x0020_Return_x0020_Receipt": 3,
+			"Sales_x0020_Credit_x0020_Memo": 4,
+			"Purchase_x0020_Receipt": 5,
+			"Purchase_x0020_Invoice": 6,
+			"Purchase_x0020_Return_x0020_Shipment": 7,
+			"Purchase_x0020_Credit_x0020_Memo": 8,
+			"Transfer_x0020_Shipment": 9,
+			"Transfer_x0020_Receipt": 10,
+			"Service_x0020_Shipment": 11,
+			"Service_x0020_Invoice": 12,
+			"Service_x0020_Credit_x0020_Memo": 13,
+			"Posted_x0020_Assembly": 14,
+			"Inventory_x0020_Receipt": 19,
+			"Inventory_x0020_Shipment": 20,
+			"Direct_x0020_Transfer": 21
+		},
+		"genJournalDocumentType": {
+			"$Kind": "EnumType",
+			"_x0020_": 0,
+			"Payment": 1,
+			"Invoice": 2,
+			"Credit_x0020_Memo": 3,
+			"Finance_x0020_Charge_x0020_Memo": 4,
+			"Reminder": 5,
+			"Refund": 6
+		},
+		"company": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"systemVersion": {
+				"$Nullable": true
+			},
+			"timestamp": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"name": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"businessProfileId": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"systemCreatedAt": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemCreatedBy": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"systemModifiedAt": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemModifiedBy": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"customers": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.customer",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"contactsInformation": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.contactInformation",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"contacts": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.contact",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"items": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.item",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"salesOrders": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesOrder",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"salesOrderLines": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesOrderLine",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"salesQuotes": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesQuote",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"itemLedgerEntries": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.itemLedgerEntry",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"openCustomerEntries": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.openCustomerEntry",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"dimensions": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.dimension",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"dimensionValues": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.dimensionValue",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"customerDimensions": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.customerDimension",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"salespeople": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesperson",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"companyInformation": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.companyInformation",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"syncInfo": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.syncInfo",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			},
+			"@OData.Community.Keys.V1.AlternateKeys": [
+				{
+					"@type": "OData.Community.Keys.V1.AlternateKey",
+					"Key": [
+						{
+							"@type": "OData.Community.Keys.V1.PropertyRef",
+							"Alias": "businessProfileId",
+							"Name": "businessProfileId"
+						}
+					]
+				},
+				{
+					"@type": "OData.Community.Keys.V1.AlternateKey",
+					"Key": [
+						{
+							"@type": "OData.Community.Keys.V1.PropertyRef",
+							"Alias": "name",
+							"Name": "name"
+						}
+					]
+				}
+			]
+		},
+		"subscriptions": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"subscriptionId"
+			],
+			"subscriptionId": {
+				"$MaxLength": 150
+			},
+			"notificationUrl": {},
+			"resource": {},
+			"timestamp": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"userId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"clientState": {
+				"$Nullable": true,
+				"$MaxLength": 2048
+			},
+			"expirationDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemCreatedAt": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemCreatedBy": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"systemModifiedAt": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemModifiedBy": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			}
+		},
+		"externaleventsubscriptions": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"companyId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"timestamp": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"appId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"eventName": {
+				"$Nullable": true,
+				"$MaxLength": 80
+			},
+			"companyName": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"userId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"notificationUrl": {
+				"$Nullable": true,
+				"$MaxLength": 2048
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"clientState": {
+				"$Nullable": true,
+				"$MaxLength": 2048
+			},
+			"subscriptionType": {
+				"$Nullable": true
+			},
+			"eventVersion": {
+				"$Nullable": true,
+				"$MaxLength": 43
+			},
+			"subscriptionState": {
+				"$Nullable": true
+			},
+			"systemCreatedAt": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemCreatedBy": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"systemModifiedAt": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"systemModifiedBy": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			}
+		},
+		"externalbusinesseventdefinitions": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"appId",
+				"name",
+				"eventVersion"
+			],
+			"appId": {
+				"$Type": "Edm.Guid"
+			},
+			"name": {
+				"$MaxLength": 80
+			},
+			"eventVersion": {
+				"$MaxLength": 43
+			},
+			"isObsolete": {
+				"$Type": "Edm.Boolean",
+				"$Nullable": true
+			},
+			"obsoleteReason": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"obsoleteTag": {
+				"$Nullable": true,
+				"$MaxLength": 43
+			},
+			"payload": {},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"description": {
+				"$Nullable": true,
+				"$MaxLength": 1024
+			},
+			"category": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"appName": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"appPublisher": {
+				"$Nullable": true,
+				"$MaxLength": 250
+			},
+			"appVersion": {
+				"$Nullable": true,
+				"$MaxLength": 43
+			},
+			"@OData.Community.Keys.V1.AlternateKeys": [
+				{
+					"@type": "OData.Community.Keys.V1.AlternateKey",
+					"Key": [
+						{
+							"@type": "OData.Community.Keys.V1.PropertyRef",
+							"Alias": "appId",
+							"Name": "appId"
+						},
+						{
+							"@type": "OData.Community.Keys.V1.PropertyRef",
+							"Alias": "name",
+							"Name": "name"
+						}
+					]
+				}
+			]
+		},
+		"apicategoryroutes": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"route"
+			],
+			"route": {},
+			"publisher": {
+				"$Nullable": true,
+				"$MaxLength": 40
+			},
+			"group": {
+				"$Nullable": true,
+				"$MaxLength": 40
+			},
+			"version": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			}
+		},
+		"customer": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"number": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"taxRegistrationNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"phoneNumber": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"email": {
+				"$Nullable": true,
+				"$MaxLength": 80
+			},
+			"website": {
+				"$Nullable": true,
+				"$MaxLength": 255
+			},
+			"addressLine1": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"city": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"state": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"postalCode": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"country": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"blocked": {
+				"$Type": "Microsoft.NAV.customerBlocked",
+				"$Nullable": true
+			},
+			"creditLimit": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"salespersonCode": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"contactsInformation": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.contactInformation",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			}
+		},
+		"contactInformation": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"contactId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"contactNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"contactType": {
+				"$Type": "Microsoft.NAV.contactType",
+				"$Nullable": true
+			}
+		},
+		"contact": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"number": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"type": {
+				"$Type": "Microsoft.NAV.contactType",
+				"$Nullable": true
+			},
+			"companyNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"jobTitle": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"email": {
+				"$Nullable": true,
+				"$MaxLength": 80
+			},
+			"phoneNumber": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"mobilePhoneNumber": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			}
+		},
+		"item": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"number": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"itemCategoryCode": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"baseUnitOfMeasureCode": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"unitPrice": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"blocked": {
+				"$Type": "Edm.Boolean",
+				"$Nullable": true
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			}
+		},
+		"salesOrder": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"number": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"externalDocumentNumber": {
+				"$Nullable": true,
+				"$MaxLength": 35
+			},
+			"customerId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"customerNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"customerName": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"orderDate": {
+				"$Type": "Edm.Date",
+				"$Nullable": true
+			},
+			"salespersonCode": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"currencyCode": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"status": {
+				"$Nullable": true
+			},
+			"totalAmountExcludingTax": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"totalTaxAmount": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"totalAmountIncludingTax": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			},
+			"customer": {
+				"$Kind": "NavigationProperty",
+				"$Type": "Microsoft.NAV.customer",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {
+					"customerName": "displayName"
+				}
+			},
+			"salesOrderLines": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesOrderLine",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			}
+		},
+		"salesOrderLine": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"documentId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"sequence": {
+				"$Type": "Edm.Int32",
+				"$Nullable": true
+			},
+			"lineObjectNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"description": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"unitOfMeasureCode": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"quantity": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"unitPrice": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"discountPercent": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"netAmount": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			}
+		},
+		"salesQuote": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"number": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			}
+		},
+		"itemLedgerEntry": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"entryNumber": {
+				"$Type": "Edm.Int32",
+				"$Nullable": true
+			},
+			"postingDate": {
+				"$Type": "Edm.Date",
+				"$Nullable": true
+			},
+			"documentType": {
+				"$Type": "Microsoft.NAV.itemLedgerDocumentType",
+				"$Nullable": true
+			},
+			"documentNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"itemNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"sourceNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"quantity": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"salesAmountActual": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"costAmountActual": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			}
+		},
+		"openCustomerEntry": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"entryNumber": {
+				"$Type": "Edm.Int32",
+				"$Nullable": true
+			},
+			"customerNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"documentType": {
+				"$Type": "Microsoft.NAV.genJournalDocumentType",
+				"$Nullable": true
+			},
+			"documentNumber": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"description": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"postingDate": {
+				"$Type": "Edm.Date",
+				"$Nullable": true
+			},
+			"dueDate": {
+				"$Type": "Edm.Date",
+				"$Nullable": true
+			},
+			"currencyCode": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"amount": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"remainingAmount": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"remainingAmountLocal": {
+				"$Type": "Edm.Decimal",
+				"$Nullable": true
+			},
+			"systemRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			},
+			"lastModifiedDateTime": {
+				"$Type": "Edm.DateTimeOffset",
+				"$Nullable": true,
+				"$Precision": 0
+			}
+		},
+		"dimension": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"code": {
+				"$MaxLength": 20
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"dimensionValues": {
+				"$Kind": "NavigationProperty",
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.dimensionValue",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			}
+		},
+		"dimensionValue": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"code": {
+				"$MaxLength": 20
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 50
+			}
+		},
+		"customerDimension": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"parentId": {
+				"$Type": "Edm.Guid",
+				"$Nullable": true
+			},
+			"dimensionCode": {
+				"$MaxLength": 20
+			},
+			"dimensionValueCode": {
+				"$Nullable": true,
+				"$MaxLength": 20
+			},
+			"dimensionValue": {
+				"$Kind": "NavigationProperty",
+				"$Type": "Microsoft.NAV.dimensionValue",
+				"$ContainsTarget": true,
+				"$ReferentialConstraint": {}
+			}
+		},
+		"salesperson": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"code": {
+				"$MaxLength": 20
+			},
+			"displayName": {
+				"$Nullable": true,
+				"$MaxLength": 50
+			},
+			"email": {
+				"$Nullable": true,
+				"$MaxLength": 80
+			},
+			"jobTitle": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"blocked": {
+				"$Type": "Edm.Boolean",
+				"$Nullable": true
+			}
+		},
+		"companyInformation": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"currencyCode": {
+				"$Nullable": true
+			}
+		},
+		"syncInfo": {
+			"$Kind": "EntityType",
+			"$Key": [
+				"id"
+			],
+			"id": {
+				"$Type": "Edm.Guid"
+			},
+			"contractVersion": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"implementation": {
+				"$Nullable": true,
+				"$MaxLength": 100
+			},
+			"implementationVersion": {
+				"$Nullable": true,
+				"$MaxLength": 30
+			},
+			"entities": {
+				"$Nullable": true,
+				"$MaxLength": 1024
+			},
+			"localCurrency": {
+				"$Nullable": true,
+				"$MaxLength": 10
+			},
+			"safeRowVersion": {
+				"$Type": "Edm.Int64",
+				"$Nullable": true
+			}
+		},
+		"NAV": {
+			"$Kind": "EntityContainer",
+			"entityDefinitions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.entityMetadata"
+			},
+			"companies": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.company",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"subscriptions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.subscriptions",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": true
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": true
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": true
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": false
+				}
+			},
+			"externaleventsubscriptions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.externaleventsubscriptions",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": true
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": true
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": true
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": false
+				}
+			},
+			"externalbusinesseventdefinitions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.externalbusinesseventdefinitions",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"apicategoryroutes": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.apicategoryroutes",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": false
+				}
+			},
+			"customers": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.customer",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"contactsInformation": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.contactInformation",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"contacts": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.contact",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"items": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.item",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"salesOrders": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesOrder",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"salesOrderLines": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesOrderLine",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"salesQuotes": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesQuote",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"itemLedgerEntries": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.itemLedgerEntry",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"openCustomerEntries": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.openCustomerEntry",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"dimensions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.dimension",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"dimensionValues": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.dimensionValue",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"customerDimensions": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.customerDimension",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"salespeople": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.salesperson",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"companyInformation": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.companyInformation",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			},
+			"syncInfo": {
+				"$Collection": true,
+				"$Type": "Microsoft.NAV.syncInfo",
+				"@Org.OData.Capabilities.V1.ChangeTracking": {
+					"Supported": false
+				},
+				"@Org.OData.Capabilities.V1.DeleteRestrictions": {
+					"Deletable": false
+				},
+				"@Org.OData.Capabilities.V1.InsertRestrictions": {
+					"Insertable": false
+				},
+				"@Org.OData.Capabilities.V1.UpdateRestrictions": {
+					"Updatable": false
+				},
+				"@Org.OData.Capabilities.V1.SortRestrictions": {
+					"Sortable": true
+				}
+			}
+		},
+		"$Annotations": {
+			"Microsoft.NAV.externaleventsubscriptions/subscriptionType": {
+				"@Org.OData.Core.V1.IsLanguageDependent": true
+			},
+			"Microsoft.NAV.externaleventsubscriptions/subscriptionState": {
+				"@Org.OData.Core.V1.IsLanguageDependent": true
+			}
+		}
+	}
+}

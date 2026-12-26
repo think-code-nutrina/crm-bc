@@ -4,7 +4,7 @@ For a Business Central administrator or partner. **Magic CRM API** is the extens
 Magic CRM read a company in Business Central without anything in Business Central calling out:
 Magic CRM calls Business Central, on a schedule, through read-only API pages this extension adds.
 
-[README](../README.md) · [the contract](contract.md) ([JSON](../contract/v1.json))
+[README](../README.md) · [the contract](contract.md) (OData metadata: [XML](../contract/metadata-v1.0.xml), [JSON](../contract/metadata-v1.0.json))
 
 ## Contents
 
@@ -26,7 +26,8 @@ Magic CRM calls Business Central, on a schedule, through read-only API pages thi
   sales item ledger entries, open customer ledger entries, dimensions, customers' default
   dimensions, salespeople, the company's currency, and `syncInfo`, which says what this
   implementation serves. Each page holds only the fields Magic CRM uses; every one, and why it is
-  read, is in [the contract](contract.md) ([`contract/v1.json`](../contract/v1.json)).
+  read, is in [the contract](contract.md), whose fields and types are the API's OData metadata
+  ([`contract/metadata-v1.0.xml`](../contract/metadata-v1.0.xml)).
 - **Nothing else.** The extension contains no HTTP client, no job queue entry, no stored credential
   and no web service, and it writes nothing: every page is `Editable = false` and
   `DataAccessIntent = ReadOnly`. That is checked on every build, on the compiled `.app`
@@ -206,6 +207,9 @@ curl -s -H "Authorization: Bearer $TOKEN" $BASE/companies          # the compani
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/companies(<id>)/syncInfo"
 curl -s -H "Authorization: Bearer $TOKEN" "$BASE/companies(<id>)/customers?\$top=3"
 ```
+
+Every request Magic CRM sends, with all its arguments, is under each entity in
+[the contract](contract.md#calling-it).
 
 The first call proves the sign-in; only the second and third open a company, so they are the ones
 that prove the permission sets. `syncInfo` answers with `contractVersion` `1.0`, `implementation` `Magic CRM API` and the entities
