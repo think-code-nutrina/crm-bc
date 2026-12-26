@@ -64,3 +64,16 @@ test('online, the address is made of the tenant and the environment; BC_URL wins
 	assert.equal(settings(env).root, 'https://api.businesscentral.dynamics.com/v2.0/tenant/Production/api/magicCrm/sync/v1.0');
 	assert.equal(settings({ ...env, BC_URL: 'https://bc.example:7048/BC/' }).root, 'https://bc.example:7048/BC/api/magicCrm/sync/v1.0');
 });
+
+test('the sets go-no-go reads are the contract\'s, with their cursors', async () => {
+	const { readFileSync } = await import('node:fs');
+	const { SETS } = await import('./go-no-go.mjs');
+	const { XML, ours, parseXml } = await import('../scripts/metadata.mjs');
+	const sets = ours(parseXml(readFileSync(XML, 'utf8')));
+	const expanded = SETS.flatMap((s) => s.expand?.split(',') ?? []);
+	assert.deepEqual([...new Set([...SETS.map((s) => s.name), ...expanded, 'syncInfo'])].sort(), Object.keys(sets).sort());
+	for (const s of SETS) {
+		if (s.cursor) assert.ok(sets[s.name].fields.includes(s.cursor), `${s.name} has no ${s.cursor}`);
+		for (const e of s.expand?.split(',') ?? []) assert.ok(sets[s.name].navigation.includes(e), `${s.name} cannot expand ${e}`);
+	}
+});

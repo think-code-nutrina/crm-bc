@@ -36,7 +36,7 @@ test('a field push stops sending is caught', () => {
 test('an expansion dropped from a page is caught', () => {
 	const x = fresh();
 	delete x.pages.find((p) => p.entitySet === 'salesOrders').parts.salesOrderLines;
-	assert.match(problems(x).join('\n'), /expansions lacks salesOrderLines/);
+	assert.match(problems(x).join('\n'), /expansions lack salesOrderLines/);
 });
 
 test('an entity set the contract does not have is caught', () => {
@@ -57,13 +57,14 @@ test('syncInfo is held to the contract too', () => {
 	assert.match(problems(x).join('\n'), /\(syncInfo\) has canWrite/);
 });
 
-test('docs/contract.md is what contract/v1.json says', async () => {
-	const { render, TARGET } = await import('./contract-md.mjs');
-	const { readFileSync } = await import('node:fs');
-	const { contract } = load();
-	assert.equal(readFileSync(TARGET, 'utf8'), render(contract));
-	// And a field changed in the JSON changes the page, so a stale page is caught.
-	const changed = structuredClone(contract);
-	changed.entities.customers.fields.email.why = 'something else';
-	assert.notEqual(render(changed), render(contract));
+test('a field the API serves and the contract does not is caught', () => {
+	const x = fresh();
+	x.pages.find((p) => p.entitySet === 'items').fields.push('inventory');
+	assert.match(problems(x).join('\n'), /page Magic CRM API Items \(items\) has inventory, which the contract does not/);
+});
+
+test("Business Central's own sets are not the contract's", () => {
+	const x = fresh();
+	x.metadata.sets.subscriptions = 'subscriptions';
+	assert.deepEqual(problems(x), []);
 });

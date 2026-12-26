@@ -1,5 +1,5 @@
 // A record of Business Central's in the JSON its API v2.0 would have sent, holding only the fields
-// Magic CRM reads: the contract's (contract/v1.json, checked by scripts/contract.mjs). The Magic CRM
+// Magic CRM reads: the contract's (contract/metadata-v1.0.xml, checked by scripts/contract.mjs). The Magic CRM
 // API build's pages serve the same fields, so a connection reads the same records by either transport
 // (PRD 0045, What is not exposed: the fields no function in Postgres reads were dropped from both).
 //

@@ -5,23 +5,35 @@
  *   cp tests/.env.example tests/.env     # and fill it in
  *   node --env-file=tests/.env tests/go-no-go.mjs
  *
- * For every entity set of contract/v1.json: it answers 200, it returns some records, and its second
+ * For every entity set of the contract (contract/metadata-v1.0.xml): it answers 200, it returns some records, and its second
  * page follows its first. It ends in GO (exit 0) or NO-GO (exit 1). It only reads (GET), checks no
  * values, and prints counts, never a record.
  *
  * Pages are asked for in the two ways Magic CRM asks: by following @odata.nextLink, and, where the
  * set has a cursor, by "cursor gt <the last one read>".
  */
-import { readFileSync } from 'node:fs';
-
 const PAGE = 2; // small, so that a demo company has a second page
 
-const contract = JSON.parse(readFileSync(new URL('../contract/v1.json', import.meta.url), 'utf8'));
-const SETS = Object.entries(contract.entities).map(([name, e]) => ({
-	name,
-	expand: Object.keys(e.expand ?? {}).join(','),
-	cursor: ['systemRowVersion', 'entryNumber'].find((c) => c === e.cursor)
-}));
+// The route: /api/<publisher>/<group>/<version>, as the API pages declare it (docs/contract.md).
+export const ROUTE = { publisher: 'magicCrm', group: 'sync', version: 'v1.0' };
+
+// The contract's entity sets as Magic CRM reads them: by cursor, or whole; and what it expands. The
+// two sets read only through $expand (contactsInformation, dimensionValues) are reached through
+// theirs. Held to the metadata by go-no-go.test.mjs, so a set added there and not here fails.
+export const SETS = [
+	{ name: 'customers', cursor: 'systemRowVersion', expand: 'contactsInformation' },
+	{ name: 'contacts', cursor: 'systemRowVersion' },
+	{ name: 'items', cursor: 'systemRowVersion' },
+	{ name: 'salesOrders', cursor: 'systemRowVersion', expand: 'salesOrderLines' },
+	{ name: 'salesOrderLines', cursor: 'systemRowVersion' },
+	{ name: 'salesQuotes' },
+	{ name: 'itemLedgerEntries', cursor: 'entryNumber' },
+	{ name: 'openCustomerEntries', cursor: 'entryNumber' },
+	{ name: 'dimensions', expand: 'dimensionValues' },
+	{ name: 'customerDimensions' },
+	{ name: 'salespeople' },
+	{ name: 'companyInformation' }
+];
 
 export function settings(env) {
 	const v = (k) => env[k]?.trim() || undefined;
@@ -38,14 +50,14 @@ export function settings(env) {
 	}
 	if (missing.length) throw new Error(`Not set (see tests/.env.example):\n  ${missing.join('\n  ')}`);
 	return {
-		root: `${url.replace(/\/+$/, '')}/api/${v('BC_API_PUBLISHER') ?? contract.publisher}/${v('BC_API_GROUP') ?? contract.group}/${contract.version}`,
+		root: `${url.replace(/\/+$/, '')}/api/${v('BC_API_PUBLISHER') ?? ROUTE.publisher}/${v('BC_API_GROUP') ?? ROUTE.group}/${ROUTE.version}`,
 		company: v('BC_COMPANY'), token: v('BC_TOKEN'), user: v('BC_USER'), key: v('BC_KEY'),
 		tenant: v('BC_TENANT_ID'), client: v('BC_CLIENT_ID'), secret: v('BC_CLIENT_SECRET'),
 		scope: v('BC_SCOPE') ?? 'https://api.businesscentral.dynamics.com/.default'
 	};
 }
 
-async function authorization(s) {
+export async function authorization(s) {
 	if (s.token) return `Bearer ${s.token}`;
 	if (!s.client) return `Basic ${Buffer.from(`${s.user}:${s.key}`).toString('base64')}`;
 	const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(s.tenant)}/oauth2/v2.0/token`, {

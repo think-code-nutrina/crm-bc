@@ -35,12 +35,16 @@ property of the binary, not a setting.
 
 ### The contract
 
-[`contract/v1.json`](contract/v1.json) is every entity set, every field and why Magic CRM reads it,
-each entity's scope and cursor, and `syncInfo`. `scripts/contract.mjs` holds both builds to it: the
-API pages must serve exactly its fields, and the records Magic CRM Sync sends must hold exactly them
-too. A partner can build their own implementation of it. [`docs/contract.md`](docs/contract.md) is
-the same as tables, generated from it (`node scripts/contract-md.mjs --write`); the build fails when
-the two differ.
+The contract is the API's OData metadata, the standard description any OData client reads:
+[`contract/metadata-v1.0.xml`](contract/metadata-v1.0.xml) (CSDL 4.0), and the same in OData's JSON
+form, [`contract/metadata-v1.0.json`](contract/metadata-v1.0.json). It is what Business Central
+serves at `/api/magicCrm/sync/v1.0/$metadata`, refreshed from one with `node tests/metadata.mjs`.
+`scripts/contract.mjs` holds both builds to it: the API pages must serve exactly its sets and
+fields, and the records Magic CRM Sync sends must hold the same fields. A partner can build their
+own implementation of it. [`docs/contract.md`](docs/contract.md) says what the metadata cannot: why
+Magic CRM reads each field, what each set serves, and how it is called, with a request for each.
+It is written by hand, and `scripts/contract-md.mjs` checks that it names exactly the metadata's
+sets, fields and types.
 
 ### Magic CRM Sync (push)
 
@@ -94,7 +98,8 @@ Business Central 26 or later, online or on-premises.
 ## Releases
 
 A tag makes a release on GitHub: `sync-<version>` carries `MagicCRMSync.app`, `api-<version>`
-carries `MagicCRMApi.app`, `contract-<version>` carries the contract. Each tag must match the version
+carries `MagicCRMApi.app`, each zipped (GitHub refuses an `.app` as a release file), and
+`contract-<version>` carries the contract. Each tag must match the version
 in the source it names. A published contract version never changes.
 
 ## Reporting a vulnerability

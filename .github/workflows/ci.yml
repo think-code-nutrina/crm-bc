@@ -35,6 +35,7 @@ jobs:
           node scripts/policy.mjs
           node scripts/contract.mjs
           node scripts/contract-md.mjs
+          node scripts/metadata.mjs
       - name: Cache the AL compiler and symbols
         uses: actions/cache@v4
         with:
