@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * The contract, contract/v1.json, against the code that serves it (Magic CRM PRD 0045 D14): the
- * Magic CRM API build's pages and the records the Magic CRM Sync build sends must hold exactly its
- * fields, so that the two transports cannot drift apart, nor either from what a partner reads in the
- * contract. A contract described only in prose would drift from the pages the first time a field is
- * added.
+ * The contract, contract/metadata-v1.0.xml (OData's $metadata of the route, scripts/metadata.mjs),
+ * against the code that serves it (Magic CRM PRD 0045 D14): the Magic CRM API build's pages must
+ * serve exactly its sets and fields, and the records the Magic CRM Sync build sends must hold the
+ * same fields, less the few only the API serves, so that the two transports cannot drift apart, nor
+ * either from what a partner reads in the contract.
  *
  *   node scripts/contract.mjs     # exits 1 and says what differs
  *
@@ -12,10 +12,11 @@
  * and the keys `Json.Add('name', ...)` of each procedure of codeunit Magic CRM Records.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT, XML, ours, parseXml } from './metadata.mjs';
+
+export { ROOT };
 
 // Keys a record sends that are not fields: the etag Magic CRM keeps (it stands for systemRowVersion),
 // and a quote's lines, which the writer answers with after making a quote (never read).
@@ -53,63 +54,61 @@ const diff = (what, have, want) => {
 	return out;
 };
 
-const pushFields = (fields) => Object.entries(fields).filter(([, f]) => f.push !== false).map(([k]) => k);
+/**
+ * What Magic CRM Sync sends for each set: the procedure of Magic CRM Records that writes it, and the
+ * fields only the API serves (an API page's OData key, and systemRowVersion, which push sends as
+ * @odata.etag). Kept here, beside the check, since the metadata describes the API alone.
+ */
+export const PUSH = {
+	customers: { record: 'CustomerJson', apiOnly: ['systemRowVersion'] },
+	contactsInformation: { record: 'ContactLink', apiOnly: ['id'] },
+	contacts: { record: 'ContactJson', apiOnly: ['systemRowVersion'] },
+	items: { record: 'ItemJson', apiOnly: ['systemRowVersion'] },
+	salesOrders: { record: 'DocumentJson', apiOnly: ['systemRowVersion'] },
+	salesOrderLines: { record: 'LineJson', apiOnly: ['id', 'documentId', 'systemRowVersion'] },
+	itemLedgerEntries: { record: 'LedgerJson', apiOnly: ['id', 'systemRowVersion'] },
+	openCustomerEntries: { record: 'CustomerEntryJson', apiOnly: ['id', 'systemRowVersion'] },
+	dimensions: { record: 'DimensionJson', apiOnly: ['id'] },
+	dimensionValues: { record: 'DimensionValueJson', apiOnly: ['id'] },
+	customerDimensions: { record: 'DefaultDimensionJson', apiOnly: ['id'] },
+	salespeople: { record: 'SalespersonJson', apiOnly: ['id'] },
+	companyInformation: { record: 'CompanyInformationJson', apiOnly: ['id'] }
+	// salesQuotes and syncInfo: the API's alone; push sweeps quotes by id and has no syncInfo.
+};
 
 /** Every difference between the contract and the code, as sentences. */
-export const problems = ({ contract, pages, records }) => {
+export const problems = ({ metadata, pages, records }) => {
 	const out = [];
+	const sets = ours(metadata);
 	const bySet = Object.fromEntries(pages.map((p) => [p.entitySet, p]));
 	const byName = Object.fromEntries(pages.map((p) => [p.name, p]));
-	const expanded = new Set();
 
-	for (const [set, entity] of Object.entries(contract.entities)) {
+	for (const [set, type] of Object.entries(sets)) {
 		const page = bySet[set];
-		if (!page) {
-			out.push(`no API page serves ${set}`);
-		} else {
-			out.push(...diff(`page ${page.name} (${set})`, page.fields, Object.keys(entity.fields)));
-			out.push(...diff(`page ${page.name}'s expansions`, Object.keys(page.parts), Object.keys(entity.expand ?? {})));
-			for (const [name, ex] of Object.entries(entity.expand ?? {})) {
-				const part = byName[page.parts[name]];
-				if (!part) continue;
-				expanded.add(part.entitySet);
-				if (ex.entity) {
-					if (part.entitySet !== ex.entity) out.push(`${set}'s ${name} is page ${part.name}, not ${ex.entity}'s`);
-				} else {
-					out.push(...diff(`page ${part.name} (${set}/${name})`, part.fields, Object.keys(ex.fields)));
-				}
-			}
+		if (!page) { out.push(`no API page serves ${set}`); continue; }
+		out.push(...diff(`page ${page.name} (${set})`, page.fields, type.fields));
+		for (const [part, pageName] of Object.entries(page.parts)) {
+			if (!type.navigation.includes(part)) out.push(`page ${page.name}'s part ${part} is not a navigation property of ${set} in the contract`);
+			if (!byName[pageName]) out.push(`page ${page.name}'s part ${part} is page ${pageName}, which is not an API page`);
 		}
-		if (entity.record) {
-			const keys = records[entity.record];
-			if (!keys) {
-				out.push(`Magic CRM Records has no ${entity.record} for ${set}`);
-			} else {
-				const want = [...pushFields(entity.fields), ...Object.keys(entity.expand ?? {})];
-				out.push(...diff(`Magic CRM Records.${entity.record} (${set})`, keys.filter((k) => !NOT_FIELDS.has(k)), want));
-			}
-		}
-		for (const [name, ex] of Object.entries(entity.expand ?? {})) {
-			if (!ex.record) continue;
-			const keys = records[ex.record];
-			if (!keys) out.push(`Magic CRM Records has no ${ex.record} for ${set}/${name}`);
-			else out.push(...diff(`Magic CRM Records.${ex.record} (${set}/${name})`, keys.filter((k) => !NOT_FIELDS.has(k)), pushFields(ex.fields)));
-		}
+		// A navigation property named for one of the contract's sets is an expansion the page must
+		// offer; the others (salesOrder's customer, customerDimension's dimensionValue) Business
+		// Central derives from table relations, and Magic CRM does not use them.
+		for (const nav of type.navigation) if (sets[nav] && !page.parts[nav]) out.push(`page ${page.name}'s expansions lack ${nav}`);
+		const push = PUSH[set];
+		if (!push) continue;
+		const keys = records[push.record];
+		if (!keys) { out.push(`Magic CRM Records has no ${push.record} for ${set}`); continue; }
+		const want = [...type.fields.filter((f) => !push.apiOnly.includes(f)), ...Object.keys(page.parts)];
+		out.push(...diff(`Magic CRM Records.${push.record} (${set})`, keys.filter((k) => !NOT_FIELDS.has(k)), want));
 	}
-	const info = bySet.syncInfo;
-	if (!info) out.push('no API page serves syncInfo');
-	else out.push(...diff(`page ${info.name} (syncInfo)`, info.fields, Object.keys(contract.syncInfo.fields)));
-
-	for (const p of pages) {
-		if (p.entitySet !== 'syncInfo' && !contract.entities[p.entitySet] && !expanded.has(p.entitySet)) {
-			out.push(`page ${p.name} serves ${p.entitySet}, which the contract does not have`);
-		}
-	}
+	for (const p of pages) if (!sets[p.entitySet]) out.push(`page ${p.name} serves ${p.entitySet}, which the contract does not have`);
+	for (const set of Object.keys(PUSH)) if (!sets[set]) out.push(`PUSH names ${set}, which the contract does not have`);
 	return out;
 };
 
 export const load = (root = ROOT) => ({
-	contract: JSON.parse(readFileSync(join(root, 'contract', 'v1.json'), 'utf8')),
+	metadata: parseXml(readFileSync(XML, 'utf8')),
 	pages: readPages(join(root, 'src', 'api')),
 	records: readRecords(readFileSync(join(root, 'src', 'core', 'MagicCRMRecords.Codeunit.al'), 'utf8')),
 });
@@ -118,5 +117,5 @@ if (import.meta.main) {
 	const found = problems(load());
 	for (const p of found) console.error(`contract: ${p}`);
 	if (found.length) process.exit(1);
-	console.log('ok  the API pages and Magic CRM Records hold exactly contract/v1.json');
+	console.log('ok  the API pages and Magic CRM Records hold exactly the contract (contract/metadata-v1.0.xml)');
 }

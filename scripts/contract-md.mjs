@@ -1,88 +1,99 @@
 #!/usr/bin/env node
 /**
- * docs/contract.md, the contract as tables a person reads: written from contract/v1.json, never by
- * hand, so the two cannot say different things. The JSON stays the source (scripts/contract.mjs
- * holds the pages to it); this is its rendering. Rejected: a table kept by hand in docs/api.md, which
- * would drift from the JSON the first time a field changes, with nothing to notice.
+ * docs/contract.md says what the contract's metadata cannot (scripts/metadata.mjs): why Magic CRM
+ * reads each field, what each set serves and how it is read. It is written by hand, in Markdown, and
+ * held here to the metadata: a section for every entity set (`## set`, or `### parent / set` for one
+ * read through $expand), whose table names exactly the set's fields with their types, and marks
+ * *(API only)* exactly the fields Magic CRM Sync does not send (scripts/contract.mjs's PUSH). Its curl
+ * examples are held to the metadata too: each reads a set it has, by fields it has, expanding only
+ * what it can, and every set read on its own has one. Until
+ * 2026-12-27 the page was generated from contract/v1.json, a format of our own, now dropped for the
+ * standard metadata; the reasons it carried moved here.
  *
- *   node scripts/contract-md.mjs           # exits 1 when docs/contract.md is not what the JSON says
- *   node scripts/contract-md.mjs --write   # writes it
+ *   node scripts/contract-md.mjs     # exits 1 and says what differs
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from './contract.mjs';
+import { ROOT, XML, ours, parseXml } from './metadata.mjs';
+import { PUSH } from './contract.mjs';
 
 export const TARGET = join(ROOT, 'docs', 'contract.md');
 
-// Prose from the JSON, as markdown shows it: a pipe would end a table cell and a line break its row;
-// <cursor> would be taken for an HTML tag and vanish, and _xHHHH_ or * would turn into emphasis.
-const cell = (s) => String(s ?? '').replace(/[|<>_*]/g, '\\$&').replace(/\s*\n\s*/g, ' ');
-const code = (s) => `\`${s}\``;
+/** { set: [{ name, type, apiOnly }] } from the page's sections and their field tables. */
+export function readPage(md) {
+	const out = {};
+	let set;
+	for (const line of md.split('\n')) {
+		const heading = line.match(/^#{2,3}\s+(?:\w+\s*\/\s*)?(\w+)\s*$/);
+		if (heading) { set = heading[1]; continue; }
+		const row = line.match(/^\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|(.*)\|\s*$/);
+		if (set && row) (out[set] ??= []).push({ name: row[1], type: row[2], apiOnly: /\*\(API only\)\*/.test(row[3]) });
+	}
+	return out;
+}
 
-const fieldRows = (fields) => [
-	'| Field | Type | Why Magic CRM reads it |',
-	'| --- | --- | --- |',
-	...Object.entries(fields).map(([name, f]) =>
-		`| ${code(name)} | ${cell(f.type?.replace(/^Edm\./, ''))} | ${cell(f.why)}${f.push === false ? ' *(API only)*' : ''} |`),
-];
+/**
+ * The page's example requests: [{ set, params: { $filter: '...', ... } }], from each
+ * `curl ... "$C/<set>"` and the `--data-urlencode '$option=value'` lines that follow it.
+ */
+export function readRequests(md) {
+	const out = [];
+	for (const line of md.split('\n')) {
+		const call = line.match(/^curl\b.*"\$C\/(\w+)"/);
+		if (call) { out.push({ set: call[1], params: {} }); continue; }
+		// '$option=value', or "\$option=value" when the value holds a ' (a quoted code).
+		const option = line.match(/^\s+--data-urlencode (?:'\$(\w+)=([^']*)'|"\\\$(\w+)=([^"]*)")/);
+		if (option && out.length) out.at(-1).params[`$${option[1] ?? option[3]}`] = option[2] ?? option[4];
+	}
+	return out;
+}
 
-/** The markdown for a contract. */
-export const render = (c) => {
-	const sets = Object.entries(c.entities);
-	const out = [
-		`# The contract, version ${c.contractVersion}`,
-		'',
-		`Generated from [\`contract/v1.json\`](../contract/v1.json) by \`node scripts/contract-md.mjs --write\`;`,
-		'do not edit it by hand. The JSON is the source, and the build checks the pages against it.',
-		'',
-		cell(c.description),
-		'',
-		`Route: ${code(c.route)}, with publisher ${code(c.publisher)}, group ${code(c.group)} and version ${code(c.version)}.`,
-		'',
-		'Types are OData\'s (`Edm.` left out). A field marked *(API only)* is served by the Magic CRM API',
-		'pages and not sent by the Magic CRM Sync extension.',
-		'',
-		'## Contents',
-		'',
-		'| Entity set | Business Central table | What is served | Cursor |',
-		'| --- | --- | --- | --- |',
-		...sets.map(([set, e]) => `| [${code(set)}](#${set.toLowerCase()}) | ${cell(e.table)} | ${cell(e.scope)} | ${cell(e.cursor)} |`),
-		`| [${code('syncInfo')}](#syncinfo) | - | what the implementation serves | - |`,
-		'',
-		'## Conventions',
-		'',
-		...Object.entries(c.conventions).map(([k, v]) => `- **${k}**: ${cell(v)}`),
-		'',
-		'## Cursors',
-		'',
-		'| Read | Cursor |',
-		'| --- | --- |',
-		...Object.entries(c.cursors).map(([k, v]) => `| ${code(k)} | ${cell(v)} |`),
-		'',
-	];
-	for (const [set, e] of sets) {
-		out.push(`## ${set}`, '', cell(e.why), '', `- **Table**: ${cell(e.table)}`, `- **Served**: ${cell(e.scope)}`, `- **Cursor**: ${cell(e.cursor)}`, '', ...fieldRows(e.fields), '');
-		for (const [name, x] of Object.entries(e.expand ?? {})) {
-			out.push(`### ${set} / ${name}`, '', `\`$expand=${name}\`: ${cell(x.why)}.`, '');
-			out.push(...(x.fields ? fieldRows(x.fields) : [`The fields of [${code(x.entity)}](#${x.entity.toLowerCase()}).`]), '');
+/** The fields a request names: in $select and $orderby, and before each operator of $filter. */
+const named = (params) => [
+	...(params.$select?.split(',') ?? []), ...(params.$orderby?.split(',') ?? []).map((o) => o.trim().split(/\s+/)[0]),
+	...[...(params.$filter ?? '').matchAll(/(\w+)\s+(?:eq|ne|gt|ge|lt|le)\s/g)].map((m) => m[1])
+].map((f) => f.trim());
+
+/** Every difference between the page and the metadata, as sentences. */
+export function problems({ metadata, page, requests = [] }) {
+	const out = [];
+	const sets = ours(metadata);
+	for (const [set, type] of Object.entries(sets)) {
+		const rows = page[set];
+		if (!rows) { out.push(`docs/contract.md has no section with ${set}'s fields`); continue; }
+		const named = rows.map((r) => r.name);
+		for (const f of type.fields) if (!named.includes(f)) out.push(`docs/contract.md's ${set} lacks ${f}`);
+		for (const r of rows) {
+			if (!type.fields.includes(r.name)) { out.push(`docs/contract.md's ${set} has ${r.name}, which the contract does not`); continue; }
+			const t = type.fieldTypes[r.name]?.replace(/^(Edm|Microsoft\.NAV)\./, '');
+			if (r.type.replace(/ \(enum\)$/, '') !== t) out.push(`docs/contract.md's ${set}.${r.name} is ${r.type}; the contract says ${t}`);
+			const apiOnly = PUSH[set]?.apiOnly.includes(r.name) ?? false;
+			if (PUSH[set] && r.apiOnly !== apiOnly) out.push(`docs/contract.md's ${set}.${r.name} is ${r.apiOnly ? '' : 'not '}marked (API only); Magic CRM Sync ${apiOnly ? 'does not send' : 'sends'} it`);
 		}
 	}
-	out.push('## syncInfo', '', cell(c.syncInfo.why), '', ...fieldRows(c.syncInfo.fields), '');
-	return out.join('\n');
+	for (const set of Object.keys(page)) if (!sets[set]) out.push(`docs/contract.md has a table for ${set}, which the contract does not have`);
+	for (const { set, params } of requests) {
+		const type = sets[set];
+		if (!type) { out.push(`docs/contract.md's example reads ${set}, which the contract does not have`); continue; }
+		for (const f of named(params)) if (!type.fields.includes(f)) out.push(`docs/contract.md's example of ${set} names ${f}, which ${set} does not have`);
+		for (const e of params.$expand?.split(',') ?? []) if (!type.navigation.includes(e)) out.push(`docs/contract.md's example of ${set} expands ${e}, which ${set} cannot`);
+	}
+	// A set read only through its parent's $expand needs no request of its own.
+	const expanded = new Set(requests.flatMap((r) => r.params.$expand?.split(',') ?? []));
+	for (const set of Object.keys(sets)) {
+		if (!expanded.has(set) && !requests.some((r) => r.set === set)) out.push(`docs/contract.md has no example request for ${set}`);
+	}
+	return out;
+}
+
+export const load = () => {
+	const md = readFileSync(TARGET, 'utf8');
+	return { metadata: parseXml(readFileSync(XML, 'utf8')), page: readPage(md), requests: readRequests(md) };
 };
 
 if (import.meta.main) {
-	const want = render(JSON.parse(readFileSync(join(ROOT, 'contract', 'v1.json'), 'utf8')));
-	if (process.argv.includes('--write')) {
-		writeFileSync(TARGET, want);
-		console.log('wrote docs/contract.md');
-	} else {
-		let have = '';
-		try { have = readFileSync(TARGET, 'utf8'); } catch {}
-		if (have !== want) {
-			console.error('contract: docs/contract.md is not what contract/v1.json says; run node scripts/contract-md.mjs --write');
-			process.exit(1);
-		}
-		console.log('ok  docs/contract.md is contract/v1.json');
-	}
+	const found = problems(load());
+	for (const p of found) console.error(`contract: ${p}`);
+	if (found.length) process.exitCode = 1;
+	else console.log('ok  docs/contract.md names exactly the contract\'s sets and fields, and its requests read them');
 }

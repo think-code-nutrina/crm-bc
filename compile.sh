@@ -96,6 +96,7 @@ symbol Microsoft.Application.symbols "$BC_APPS" "Microsoft_Application_"
 node "$here/scripts/policy.mjs"
 node "$here/scripts/contract.mjs"
 node "$here/scripts/contract-md.mjs"
+node "$here/scripts/metadata.mjs"
 
 # ---------- compile ----------
 build() { # <push|api> <the .app's name>

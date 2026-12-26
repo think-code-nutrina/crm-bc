@@ -1,13 +1,21 @@
 # The contract, version 1.0
 
-Generated from [`contract/v1.json`](../contract/v1.json) by `node scripts/contract-md.mjs --write`;
-do not edit it by hand. The JSON is the source, and the build checks the pages against it.
+The contract is the route's OData metadata, as the Magic CRM API serves it at
+`/api/magicCrm/sync/v1.0/$metadata`: [`contract/metadata-v1.0.xml`](../contract/metadata-v1.0.xml)
+(CSDL 4.0) and the same in OData's JSON form, [`contract/metadata-v1.0.json`](../contract/metadata-v1.0.json).
+It gives every entity set, field, type and key, and any OData client reads it. This page says what
+the metadata cannot: why Magic CRM reads each field, what each set serves, and how it is read. The
+build holds the pages to the metadata (`scripts/contract.mjs`) and this page to both
+(`scripts/contract-md.mjs`): every set and field, and no other. The metadata also lists the sets
+Business Central adds to every API route (`companies`, `subscriptions`, `entityDefinitions` and the like),
+which are not the contract's.
 
 The read API Magic CRM calls in a customer's Business Central, and the records the Magic CRM Sync extension sends: the same fields, by either transport. Magic CRM PRD 0045. A published version never changes: an additive change is 1.1, a breaking one 2.0, served beside v1.0.
 
 Route: `/api/{publisher}/{group}/v1.0/companies({companyId})/{entitySet}`, with publisher `magicCrm`, group `sync` and version `v1.0`.
 
-Types are OData's (`Edm.` left out). A field marked *(API only)* is served by the Magic CRM API
+Types are OData's (`Edm.` left out); an *(enum)* is one of Business Central's, whose members the
+metadata lists. A field marked *(API only)* is served by the Magic CRM API
 pages and not sent by the Magic CRM Sync extension.
 
 ## Contents
@@ -35,7 +43,7 @@ pages and not sent by the Magic CRM Sync extension.
 - **scope**: What a page serves is decided in Business Central (Magic CRM Scope Setup, and the pages themselves). A client's $filter narrows it and can never widen it.
 - **queries**: A cursored read: $filter=\<cursor\> gt N&$orderby=\<cursor\>&$top=P. A sweep: $select=id, with server-driven paging (@odata.nextLink). $expand only where an entity lists it.
 - **etag**: Magic CRM keeps W/"\<systemRowVersion\>" as a record's etag, whichever transport read it; the Magic CRM Sync extension sends it as @odata.etag.
-- **push**: A field marked "push": false is served by the API and not sent by the Magic CRM Sync extension, whose records carry @odata.etag instead of systemRowVersion.
+- **API only**: A field marked *(API only)* is served by the API and not sent by the Magic CRM Sync extension, whose records carry @odata.etag instead of systemRowVersion.
 
 ## Cursors
 
@@ -47,6 +55,36 @@ pages and not sent by the Magic CRM Sync extension.
 | `order` | h:\<salesOrders' systemRowVersion\>;l:\<salesOrderLines' systemRowVersion\>. After the orders whose header changed, the orders of the lines past l. A first read starts l at the newest line |
 | `ledger` | entryNumber of itemLedgerEntries; the window read adds postingDate ge \<date\> |
 | `customer_entry` | entryNumber of openCustomerEntries, from the start every pass |
+
+## Calling it
+
+Every request is a GET; nothing here writes. These are the requests Magic CRM sends, with every
+argument it uses: OData's system query options, which the metadata says each set allows. Any other
+OData option the metadata allows works too (`$count`, other `$filter`s), but Magic CRM does not use
+it, so nothing here promises it.
+
+```sh
+# A token as in docs/api.md section 6 (Entra client credentials; on-premises, a web service access key)
+BASE=https://api.businesscentral.dynamics.com/v2.0/$TENANT/$ENV/api/magicCrm/sync/v1.0
+curl -s -H "Authorization: Bearer $TOKEN" "$BASE/companies"    # the companies, with their ids
+C="$BASE/companies(<company id>)"
+H=(-H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -H 'Prefer: odata.maxpagesize=1000')
+curl -s "${H[@]}" "$BASE/\$metadata"                            # the contract, as served
+```
+
+- **`-G` and `--data-urlencode`** put each option in the query string, encoded: `$filter=id eq 1`
+  goes out as `%24filter=id%20eq%201`. An option holding a `'` goes in double quotes, its `$` escaped.
+- **`$filter`** takes a field, `gt`, `ge` or `eq`, and a value: a number bare, a date bare
+  (`2025-01-01`), a Guid bare, text in single quotes with a `'` doubled. Terms join with `and` and `or`.
+- **`$orderby`** is a field, ascending, or a field and `desc`. A cursored read orders by its cursor,
+  so the last record's cursor is where the next read starts.
+- **`$top`** is how many records to return; Magic CRM asks for 200 (its `page_size`). A cursored read
+  that returns fewer has reached the end for now (see Conventions, **bound**).
+- **`$select=id`** returns only the key: a sweep, which lists every record to find those deleted.
+  It is paged by the server: follow `@odata.nextLink` until there is none.
+- **`$expand`** adds the records of a part inline, only where a set's section names one.
+- **`Prefer: odata.maxpagesize=1000`** caps a page that has no `$top`; past it the answer carries
+  `@odata.nextLink`, followed with the same headers.
 
 ## customers
 
@@ -70,7 +108,7 @@ A customer is a company in Magic CRM: what deals, quotes, notes and tasks hang o
 | `state` | String | the address (county) |
 | `postalCode` | String | the address |
 | `country` | String | the address |
-| `blocked` | String | warned on a quote |
+| `blocked` | customerBlocked (enum) | warned on a quote |
 | `creditLimit` | Decimal | beside the balance |
 | `salespersonCode` | String | the company's owner |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
@@ -85,7 +123,22 @@ A customer is a company in Magic CRM: what deals, quotes, notes and tasks hang o
 | `id` | Guid | the OData key Business Central requires of an API page; Magic CRM does not read it here *(API only)* |
 | `contactId` | Guid | the contact |
 | `contactNumber` | String | the contact's number |
-| `contactType` | String | Company or Person |
+| `contactType` | contactType (enum) | Company or Person |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# changed since the cursor N (0 the first time), oldest first, with their contacts
+curl -sG "${H[@]}" "$C/customers" \
+  --data-urlencode '$filter=systemRowVersion gt 0' \
+  --data-urlencode '$orderby=systemRowVersion' \
+  --data-urlencode '$top=200' \
+  --data-urlencode '$expand=contactsInformation'
+
+# the ids of every customer, to find the deleted ones (follow @odata.nextLink)
+curl -sG "${H[@]}" "$C/customers" \
+  --data-urlencode '$select=id'
+```
 
 ## contacts
 
@@ -99,7 +152,7 @@ The people a salesperson calls and emails.
 | --- | --- | --- |
 | `id` | Guid | the link |
 | `number` | String | the contact's number |
-| `type` | String | only a Person becomes a contact |
+| `type` | contactType (enum) | only a Person becomes a contact |
 | `companyNumber` | String | which customer the person is under |
 | `displayName` | String | the name |
 | `jobTitle` | String | the person's role |
@@ -108,6 +161,20 @@ The people a salesperson calls and emails.
 | `mobilePhoneNumber` | String | reaching the person |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 | `lastModifiedDateTime` | DateTimeOffset | how fresh the record is |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# changed since the cursor N (0 the first time), oldest first
+curl -sG "${H[@]}" "$C/contacts" \
+  --data-urlencode '$filter=systemRowVersion gt 0' \
+  --data-urlencode '$orderby=systemRowVersion' \
+  --data-urlencode '$top=200'
+
+# the ids of every contact (follow @odata.nextLink)
+curl -sG "${H[@]}" "$C/contacts" \
+  --data-urlencode '$select=id'
+```
 
 ## items
 
@@ -128,6 +195,20 @@ A quote sent to Business Central must name items it sells; the price list and th
 | `blocked` | Boolean | refused on a quote |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 | `lastModifiedDateTime` | DateTimeOffset | how fresh the record is |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# changed since the cursor N (0 the first time), oldest first
+curl -sG "${H[@]}" "$C/items" \
+  --data-urlencode '$filter=systemRowVersion gt 0' \
+  --data-urlencode '$orderby=systemRowVersion' \
+  --data-urlencode '$top=200'
+
+# the ids of every item (follow @odata.nextLink)
+curl -sG "${H[@]}" "$C/items" \
+  --data-urlencode '$select=id'
+```
 
 ## salesOrders
 
@@ -161,6 +242,26 @@ Previous orders on a company's page.
 
 The fields of [`salesOrderLines`](#salesorderlines).
 
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# orders whose header changed since the cursor H (0 the first time), oldest first, with their lines
+curl -sG "${H[@]}" "$C/salesOrders" \
+  --data-urlencode '$filter=systemRowVersion gt 0' \
+  --data-urlencode '$orderby=systemRowVersion' \
+  --data-urlencode '$top=200' \
+  --data-urlencode '$expand=salesOrderLines'
+
+# the orders a changed line belongs to, by id (a Guid, written bare), with their lines
+curl -sG "${H[@]}" "$C/salesOrders" \
+  --data-urlencode '$filter=id eq 6f1c2e5a-0000-0000-0000-000000000001 or id eq 6f1c2e5a-0000-0000-0000-000000000002' \
+  --data-urlencode '$expand=salesOrderLines'
+
+# the ids of every order (follow @odata.nextLink)
+curl -sG "${H[@]}" "$C/salesOrders" \
+  --data-urlencode '$select=id'
+```
+
 ## salesOrderLines
 
 Under an order, its lines. On their own, the orders whose lines changed: an edited line does not touch its header. One page serves both.
@@ -183,6 +284,21 @@ Under an order, its lines. On their own, the orders whose lines changed: an edit
 | `netAmount` | Decimal | the line's amount |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# the newest line: where a first read starts the line cursor L
+curl -sG "${H[@]}" "$C/salesOrderLines" \
+  --data-urlencode '$orderby=systemRowVersion desc' \
+  --data-urlencode '$top=1'
+
+# lines changed since the cursor L (the newest line's, the first time), oldest first; their orders are then read by id
+curl -sG "${H[@]}" "$C/salesOrderLines" \
+  --data-urlencode '$filter=systemRowVersion gt 0' \
+  --data-urlencode '$orderby=systemRowVersion' \
+  --data-urlencode '$top=200'
+```
+
 ## salesQuotes
 
 A quote approved in Magic CRM is created once; the sweep finds one deleted in Business Central.
@@ -195,6 +311,14 @@ A quote approved in Magic CRM is created once; the sweep finds one deleted in Bu
 | --- | --- | --- |
 | `id` | Guid | the link |
 | `number` | String | the quote's number |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# the ids of every quote, to find the ones deleted or made into orders (follow @odata.nextLink)
+curl -sG "${H[@]}" "$C/salesQuotes" \
+  --data-urlencode '$select=id'
+```
 
 ## itemLedgerEntries
 
@@ -209,7 +333,7 @@ Sales by month, product, customer, zone and salesperson, with margin.
 | `id` | Guid | the OData key Business Central requires of an API page; Magic CRM does not read it here *(API only)* |
 | `entryNumber` | Int32 | the cursor |
 | `postingDate` | Date | when |
-| `documentType` | String | a shipment or a return |
+| `documentType` | itemLedgerDocumentType (enum) | a shipment or a return |
 | `documentNumber` | String | which document |
 | `itemNumber` | String | which product |
 | `sourceNumber` | String | which customer |
@@ -218,6 +342,22 @@ Sales by month, product, customer, zone and salesperson, with margin.
 | `costAmountActual` | Decimal | the cost, for margin |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 | `lastModifiedDateTime` | DateTimeOffset | how fresh the record is |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# sales entries after the cursor N (0 the first time), oldest first
+curl -sG "${H[@]}" "$C/itemLedgerEntries" \
+  --data-urlencode '$filter=entryNumber gt 0' \
+  --data-urlencode '$orderby=entryNumber' \
+  --data-urlencode '$top=200'
+
+# the window read: the same, posted on or after a date
+curl -sG "${H[@]}" "$C/itemLedgerEntries" \
+  --data-urlencode '$filter=entryNumber gt 0 and postingDate ge 2025-01-01' \
+  --data-urlencode '$orderby=entryNumber' \
+  --data-urlencode '$top=200'
+```
 
 ## openCustomerEntries
 
@@ -232,7 +372,7 @@ What a customer owes, what is overdue and since when.
 | `id` | Guid | the OData key Business Central requires of an API page; Magic CRM does not read it here *(API only)* |
 | `entryNumber` | Int32 | the cursor |
 | `customerNumber` | String | whose entry |
-| `documentType` | String | which document |
+| `documentType` | genJournalDocumentType (enum) | which document |
 | `documentNumber` | String | which document |
 | `description` | String | which invoice |
 | `postingDate` | Date | when |
@@ -243,6 +383,16 @@ What a customer owes, what is overdue and since when.
 | `remainingAmountLocal` | Decimal | in the company's currency: what adds up into the balance |
 | `systemRowVersion` | Int64 | the cursor; also the etag Magic CRM keeps, as W/"\<systemRowVersion\>" *(API only)* |
 | `lastModifiedDateTime` | DateTimeOffset | how fresh the record is |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# open entries after the cursor N, oldest first; every pass starts N at 0
+curl -sG "${H[@]}" "$C/openCustomerEntries" \
+  --data-urlencode '$filter=entryNumber gt 0' \
+  --data-urlencode '$orderby=entryNumber' \
+  --data-urlencode '$top=200'
+```
 
 ## dimensions
 
@@ -268,6 +418,14 @@ The list an admin picks from to mirror groupings (zones, segments) onto companie
 | `code` | String | the value |
 | `displayName` | String | its name |
 
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# every dimension, with its values
+curl -sG "${H[@]}" "$C/dimensions" \
+  --data-urlencode '$expand=dimensionValues'
+```
+
 ## customerDimensions
 
 Each company's zone or segment.
@@ -282,6 +440,18 @@ Each company's zone or segment.
 | `parentId` | Guid | the customer |
 | `dimensionCode` | String | which dimension |
 | `dimensionValueCode` | String | its value |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# customers' values of one dimension (the zone a company is in)
+curl -sG "${H[@]}" "$C/customerDimensions" \
+  --data-urlencode "\$filter=dimensionCode eq 'AREA'"
+
+# customers' values of several dimensions; a code is quoted, a ' in it doubled
+curl -sG "${H[@]}" "$C/customerDimensions" \
+  --data-urlencode "\$filter=dimensionCode eq 'AREA' or dimensionCode eq 'CUSTOMERGROUP'"
+```
 
 ## salespeople
 
@@ -300,6 +470,13 @@ A salesperson is a member in Magic CRM: a company's owner, a target's person.
 | `jobTitle` | String | the role |
 | `blocked` | Boolean | no longer selling |
 
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# every salesperson
+curl -sG "${H[@]}" "$C/salespeople"
+```
+
 ## companyInformation
 
 The books' currency (General Ledger Setup's LCY Code): what every amount without a currency code is in.
@@ -312,6 +489,13 @@ The books' currency (General Ledger Setup's LCY Code): what every amount without
 | --- | --- | --- |
 | `id` | Guid | the OData key Business Central requires of an API page; Magic CRM does not read it here *(API only)* |
 | `currencyCode` | String | the books' currency |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# the company
+curl -sG "${H[@]}" "$C/companyInformation"
+```
 
 ## syncInfo
 
@@ -326,3 +510,10 @@ Read before every run: which contract this implements, by whom, and what it serv
 | `entities` | String | the entity sets this implementation serves, comma-separated (an API field holds no array); a read of one it does not serve is not asked for |
 | `localCurrency` | String | the books' currency |
 | `safeRowVersion` | Int64 | the bound a cursored read stops below, for a person checking |
+
+**Requests** (see [Calling it](#calling-it)):
+
+```sh
+# what this implementation serves; read before every run
+curl -sG "${H[@]}" "$C/syncInfo"
+```
